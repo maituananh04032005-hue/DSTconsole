@@ -4,7 +4,6 @@ local Text = require "widgets/text"
 local TextButton = require "widgets/textbutton"
 local Image = require "widgets/image"
 
--- Khởi tạo State an toàn với strict.lua
 local ST = rawget(_G, "MW_STATE")
 if not ST then
     ST = {
@@ -12,18 +11,16 @@ if not ST then
         filter = "ALL",
         page = 1,
         step = 25,
-        cfg = {}, -- Lưu { x, y, scale } theo id: "hp", "rot_l", "rot_r", "menu_btn"
+        cfg = {},
     }
     rawset(_G, "MW_STATE", ST)
 end
 
--- DANH SÁCH MACRO CỦA BẠN
 local MACROS = {
     { id = "hp", num = "1", name = "Boss & Mob Health Bar (host required)", file = "HPbar.lua" },
     { id = "rot", num = "2", name = "Camera Rotation Buttons", file = "rotation.lua" },
 }
 
--- Hàm tạo nút vàng chuẩn phong cách DST
 local function MakeGoldButton(parent, label, w, h, text_size, on_click, disabled)
     local holder = parent:AddChild(Widget("gold_btn"))
     local border = holder:AddChild(Image("images/global.xml", "square.tex"))
@@ -51,19 +48,16 @@ local function MakeGoldButton(parent, label, w, h, text_size, on_click, disabled
     return holder
 end
 
--- Quét toàn bộ widget HUD đang tồn tại trong game để đưa vào Button Placer
 local function ScanHUDTargets()
     local list = {}
     if not ThePlayer or not ThePlayer.HUD or not ThePlayer.HUD.controls then return list end
     local c = ThePlayer.HUD.controls
 
-    -- 1. Thanh máu HP Bar
     local BH = rawget(_G, "BH")
     if BH and BH.r and BH.r:IsValid() then
         table.insert(list, { id = "hp", label = "HP Bar", widget = BH.r, def_scale = 1.0 })
     end
 
-    -- 2. Hai nút xoay Camera (Rotation Buttons)
     if ThePlayer._rot then
         for idx, b in ipairs(ThePlayer._rot) do
             if b and b:IsValid() then
@@ -74,7 +68,6 @@ local function ScanHUDTargets()
         end
     end
 
-    -- 3. Nút nổi mở nhanh Menu
     if c._mw_float_btn and c._mw_float_btn:IsValid() then
         table.insert(list, { id = "menu_btn", label = "MENU Button", widget = c._mw_float_btn, def_scale = 1.0 })
     end
@@ -82,7 +75,6 @@ local function ScanHUDTargets()
     return list
 end
 
--- Áp dụng vị trí & kích thước đã lưu cho từng widget
 local function ApplyWidgetConfig(item)
     if not item or not item.widget or not item.widget:IsValid() then return end
     local saved = ST.cfg[item.id]
@@ -103,7 +95,6 @@ local function ApplyAllConfigs()
     end
 end
 
--- Tạo nút nổi MENU trên màn hình
 local function EnsureFloatingButton()
     if not ThePlayer or not ThePlayer.HUD or not ThePlayer.HUD.controls then return end
     local c = ThePlayer.HUD.controls
@@ -145,7 +136,6 @@ local function EnsureFloatingButton()
     c._mw_float_btn = root
 end
 
--- MÀN HÌNH BUTTON PLACER · DRAG HERE (Giống bản gốc 100%)
 local ButtonPlacerScreen = Class(Screen, function(self)
     Screen._ctor(self, "ButtonPlacerScreen")
 
@@ -156,7 +146,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
         ApplyWidgetConfig(it)
         local c = ST.cfg[it.id]
         backup_cfg[it.id] = { x = c.x, y = c.y, scale = c.scale }
-        -- Nếu là HP Bar đang ẩn, tạm hiện lên để bạn nhìn thấy vị trí khi chỉnh
         if it.id == "hp" and it.widget then it.widget:Show() end
     end
 
@@ -166,7 +155,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
 
     local W_P, H_P = 460, 340
 
-    -- Khung tối bán trong suốt giống ảnh gốc
     local bg = root:AddChild(Image("images/global.xml", "square.tex"))
     bg:SetSize(W_P, H_P)
     bg:SetTint(0.06, 0.06, 0.06, 0.72)
@@ -176,21 +164,18 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     top_bar:SetPosition(0, H_P / 2 - 17, 0)
     top_bar:SetTint(0.05, 0.05, 0.05, 0.9)
 
-    local header = root:AddChild(Text(TITLEFONT, 20, "BUTTON PLACER  -  DRAG HERE"))
+    local header = root:AddChild(Text(TITLEFONT, 20, "BUTTON PLACER - DRAG HERE"))
     header:SetPosition(0, H_P / 2 - 17, 0)
     header:SetColour(0.95, 0.92, 0.85, 1)
 
-    -- Thanh chọn widget (< Tên Widget >)
     local cur_lbl = root:AddChild(Text(BODYTEXTFONT, 19, "No HUD buttons found"))
     cur_lbl:SetPosition(0, H_P / 2 - 54, 0)
     cur_lbl:SetColour(1, 0.9, 0.65, 1)
 
-    -- Thanh chỉnh Step (- Step: 25 px +)
     local step_lbl = root:AddChild(Text(BODYTEXTFONT, 18, "Step: " .. ST.step .. " px"))
     step_lbl:SetPosition(0, H_P / 2 - 92, 0)
     step_lbl:SetColour(0.9, 0.9, 0.9, 1)
 
-    -- Thanh trượt SIZE bên phải
     local track = root:AddChild(Image("images/global.xml", "square.tex"))
     track:SetSize(4, 150)
     track:SetPosition(175, -10, 0)
@@ -229,7 +214,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
         local c = ST.cfg[it.id]
         cur_lbl:SetString(it.label .. " (" .. sel_idx .. "/" .. #targets .. ")")
         scale_btn:SetText(string.format("%.1fx", c.scale))
-        -- Map scale [0.5 .. 1.8] lên trục Y [-75 .. +55]
         local ratio = math.max(0, math.min(1, (c.scale - 0.5) / 1.3))
         knob:SetPosition(175, -75 + ratio * 130, 0)
     end
@@ -243,7 +227,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
         ApplyWidgetConfig(it)
     end
 
-    -- Nút < và >
     local prev_btn = MakeGoldButton(root, "<", 34, 26, 18, function()
         sel_idx = sel_idx - 1
         RefreshUI()
@@ -256,7 +239,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     end)
     next_btn:SetPosition(135, H_P / 2 - 54, 0)
 
-    -- Nút - và + cho Step
     local step_m = MakeGoldButton(root, "-", 38, 24, 18, function()
         local steps = { 5, 10, 25, 50, 100 }
         for i, v in ipairs(steps) do
@@ -275,20 +257,18 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     end)
     step_p:SetPosition(115, H_P / 2 - 92, 0)
 
-    -- Cụm 4 phím D-Pad (▲ ▼ ◄ ►)
-    local up_b = MakeGoldButton(root, "▲", 46, 30, 18, function() Nudge(0, 1) end)
+    local up_b = MakeGoldButton(root, "^", 46, 30, 18, function() Nudge(0, 1) end)
     up_b:SetPosition(0, 28, 0)
 
-    local dn_b = MakeGoldButton(root, "▼", 46, 30, 18, function() Nudge(0, -1) end)
+    local dn_b = MakeGoldButton(root, "v", 46, 30, 18, function() Nudge(0, -1) end)
     dn_b:SetPosition(0, -56, 0)
 
-    local lt_b = MakeGoldButton(root, "◄", 46, 30, 18, function() Nudge(-1, 0) end)
+    local lt_b = MakeGoldButton(root, "<", 46, 30, 18, function() Nudge(-1, 0) end)
     lt_b:SetPosition(-58, -14, 0)
 
-    local rt_b = MakeGoldButton(root, "►", 46, 30, 18, function() Nudge(1, 0) end)
+    local rt_b = MakeGoldButton(root, ">", 46, 30, 18, function() Nudge(1, 0) end)
     rt_b:SetPosition(58, -14, 0)
 
-    -- Bấm nút 1.0x dưới thanh SIZE để xoay vòng kích thước
     scale_btn:SetOnClick(function()
         if #targets == 0 then return end
         local it = targets[sel_idx]
@@ -299,7 +279,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
         RefreshUI()
     end)
 
-    -- Kéo trực tiếp trên khung đen để di chuyển widget đang chọn theo ngón tay
     local dragging = false
     local last_mx, last_my = 0, 0
     bg.OnMouseButton = function(_, button, down, x, y)
@@ -329,7 +308,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     sub_hint:SetPosition(0, -125, 0)
     sub_hint:SetColour(0.75, 0.72, 0.65, 1)
 
-    -- Hàng nút dưới cùng: Reset | Save | Close | Rescan | Apply all
     local r1_y = -H_P / 2 - 22
     local r2_y = -H_P / 2 - 58
 
@@ -338,20 +316,14 @@ local ButtonPlacerScreen = Class(Screen, function(self)
         EnsureFloatingButton()
         targets = ScanHUDTargets()
         for _, it in ipairs(targets) do
+            local W, H = TheSim:GetScreenSize()
+            local k = ThePlayer.HUD.controls:GetScale().x
+            local w = ThePlayer.HUD.controls:GetWorldPosition()
             if it.id == "hp" then
-                local W, H = TheSim:GetScreenSize()
-                local k = ThePlayer.HUD.controls:GetScale().x
-                local w = ThePlayer.HUD.controls:GetWorldPosition()
                 ST.cfg.hp = { x = (W / 2 - w.x) / k, y = (H - w.y) / k - 130, scale = 1.0 }
             elseif it.id == "rot_l" then
-                local W, H = TheSim:GetScreenSize()
-                local k = ThePlayer.HUD.controls:GetScale().x
-                local w = ThePlayer.HUD.controls:GetWorldPosition()
                 ST.cfg.rot_l = { x = (W - 0.2519 * H - w.x) / k, y = (0.0963 * H - w.y) / k, scale = 1.1 }
             elseif it.id == "rot_r" then
-                local W, H = TheSim:GetScreenSize()
-                local k = ThePlayer.HUD.controls:GetScale().x
-                local w = ThePlayer.HUD.controls:GetWorldPosition()
                 ST.cfg.rot_r = { x = (W - 0.1454 * H - w.x) / k, y = (0.0963 * H - w.y) / k, scale = 1.1 }
             end
             ApplyWidgetConfig(it)
@@ -368,7 +340,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     save_btn:SetPosition(0, r1_y, 0)
 
     local close_btn = MakeGoldButton(root, "Close", 95, 28, 17, function()
-        -- Khôi phục vị trí cũ nếu bấm Close mà không Save
         for id, old in pairs(backup_cfg) do
             ST.cfg[id] = { x = old.x, y = old.y, scale = old.scale }
         end
@@ -393,7 +364,6 @@ local ButtonPlacerScreen = Class(Screen, function(self)
     RefreshUI()
 end)
 
--- Hàm tắt/xóa Macro theo ID
 local function DisableMacro(id)
     ST.active[id] = false
     if id == "hp" and ThePlayer._bhw then
@@ -407,7 +377,6 @@ local function DisableMacro(id)
     end
 end
 
--- MÀN HÌNH CHÍNH (Giao diện Macro Manager)
 local MacroManagerScreen = Class(Screen, function(self)
     Screen._ctor(self, "MacroManagerScreen")
 
@@ -470,4 +439,117 @@ local MacroManagerScreen = Class(Screen, function(self)
     line_top:SetTint(0.45, 0.34, 0.16, 0.8)
 
     local filtered = {}
-    for _, m
+    for _, m in ipairs(MACROS) do
+        local is_on = ST.active[m.id] == true
+        if ST.filter == "ALL" or (ST.filter == "ON" and is_on) or (ST.filter == "OFF" and not is_on) then
+            table.insert(filtered, m)
+        end
+    end
+
+    local per_page = 6
+    local max_page = math.max(1, math.ceil(#filtered / per_page))
+    if ST.page > max_page then ST.page = max_page end
+    local start_idx = (ST.page - 1) * per_page + 1
+    local end_idx = math.min(#filtered, start_idx + per_page - 1)
+
+    for idx = start_idx, end_idx do
+        local item = filtered[idx]
+        local row_i = idx - start_idx + 1
+        local y = H_BOX / 2 - 96 - (row_i - 1) * 48
+        local is_on = ST.active[item.id] == true
+
+        local row_bg = root:AddChild(Image("images/global.xml", "square.tex"))
+        row_bg:SetSize(W_BOX - 40, 40)
+        row_bg:SetPosition(0, y, 0)
+        row_bg:SetTint(0.16, 0.14, 0.11, 0.85)
+
+        local name_txt = root:AddChild(Text(BODYTEXTFONT, 21, item.num .. "  " .. item.name))
+        name_txt:SetHAlign(ANCHOR_LEFT)
+        name_txt:SetPosition(-W_BOX / 2 + 230, y, 0)
+        name_txt:SetColour(0.92, 0.88, 0.80, 1)
+
+        local st_txt = root:AddChild(Text(BODYTEXTFONT, 19, is_on and "enabled" or "not installed"))
+        st_txt:SetPosition(95, y, 0)
+        if is_on then
+            st_txt:SetColour(0.35, 0.90, 0.45, 1)
+        else
+            st_txt:SetColour(0.55, 0.55, 0.58, 1)
+        end
+
+        local act_btn = MakeGoldButton(root, is_on and "Disable" or "Install", 94, 30, 18, function()
+            if is_on then
+                DisableMacro(item.id)
+            else
+                ST.active[item.id] = true
+                MW_L(_G.MW_TB .. item.file)
+            end
+            TheFrontEnd:PopScreen(self)
+            rawget(_G, "MW_OpenMenu")()
+        end)
+        act_btn:SetPosition(215, y, 0)
+
+        local run_btn = MakeGoldButton(root, "Run", 62, 30, 18, function()
+            ST.active[item.id] = true
+            MW_L(_G.MW_TB .. item.file)
+            TheFrontEnd:PopScreen(self)
+        end)
+        run_btn:SetPosition(300, y, 0)
+
+        local del_btn = MakeGoldButton(root, "Del", 54, 30, 18, function()
+            DisableMacro(item.id)
+            if item.id == "hp" and ThePlayer._bhw then
+                ThePlayer._bhw:Kill()
+                ThePlayer._bhw = nil
+            end
+            TheFrontEnd:PopScreen(self)
+            rawget(_G, "MW_OpenMenu")()
+        end, not is_on)
+        del_btn:SetPosition(365, y, 0)
+    end
+
+    local line_bot = root:AddChild(Image("images/global.xml", "square.tex"))
+    line_bot:SetSize(W_BOX - 30, 2)
+    line_bot:SetPosition(0, -H_BOX / 2 + 68, 0)
+    line_bot:SetTint(0.45, 0.34, 0.16, 0.8)
+
+    local bot_y = -H_BOX / 2 + 40
+
+    local up_btn = MakeGoldButton(root, "Up", 90, 32, 19, function()
+        if ST.page > 1 then
+            ST.page = ST.page - 1
+            TheFrontEnd:PopScreen(self)
+            rawget(_G, "MW_OpenMenu")()
+        end
+    end, ST.page <= 1)
+    up_btn:SetPosition(-135, bot_y, 0)
+
+    local page_lbl = root:AddChild(Text(BODYTEXTFONT, 19, (#filtered == 0 and "0-0 of 0" or (start_idx .. "-" .. end_idx .. " of " .. #filtered))))
+    page_lbl:SetPosition(0, bot_y, 0)
+    page_lbl:SetColour(0.85, 0.80, 0.70, 1)
+
+    local down_btn = MakeGoldButton(root, "Down", 90, 32, 19, function()
+        if ST.page < max_page then
+            ST.page = ST.page + 1
+            TheFrontEnd:PopScreen(self)
+            rawget(_G, "MW_OpenMenu")()
+        end
+    end, ST.page >= max_page)
+    down_btn:SetPosition(135, bot_y, 0)
+
+    local placer_btn = MakeGoldButton(root, "Button Placer", 145, 32, 19, function()
+        TheFrontEnd:PopScreen(self)
+        TheFrontEnd:PushScreen(ButtonPlacerScreen())
+    end)
+    placer_btn:SetPosition(W_BOX / 2 - 95, bot_y, 0)
+
+    local hint = root:AddChild(Text(BODYTEXTFONT, 15, "Bat macro truoc (Install/Run), sau do bam Button Placer de chinh vi tri & kich thuoc."))
+    hint:SetPosition(0, -H_BOX / 2 + 14, 0)
+    hint:SetColour(0.65, 0.60, 0.50, 1)
+end)
+
+rawset(_G, "MW_OpenMenu", function()
+    TheFrontEnd:PushScreen(MacroManagerScreen())
+end)
+
+EnsureFloatingButton()
+rawget(_G, "MW_OpenMenu")()
