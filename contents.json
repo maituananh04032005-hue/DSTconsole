@@ -70,7 +70,7 @@
         "id": "part-mxgt5we7-zrhmc",
         "label": "Track mounted Beefalo health privately",
         "mode": "remote",
-        "text": "local p=ThePlayer if p._mhp then p._mhp:Cancel() p._mhp=nil end local last,lt=-1,0 p._mhp=p:DoPeriodicTask(0.4,function() local m=p.components.rider and p.components.rider:GetMount() if not(m and m.components.health) then last=-1 return end local h=m.components.health local cur=math.floor(h.currenthealth+.5) local max=math.floor(h.maxhealth+.5) if (cur~=last or GetTime()-lt>5) and p.components.talker then last=cur lt=GetTime() p.components.talker:Say(string.format([[MHP:%d:%d]],cur,max),0.05,true,true,true) end end) --M",
+        "text": "local p=ThePlayer if p._mhp then p._mhp:Cancel() p._mhp=nil end local last,lt=-1,0 p._mhp=p:DoPeriodicTask(0.4,function() local m=p.components.rider and p.components.rider:GetMount() if not(m and m.components.health) then last=-1 return end local h=m.components.health local cur=math.floor(h.currenthealth+.5) local max=math.floor(h.maxhealth+.5) if (cur~=last or GetTime()-lt>5) and p.components.talker then last=cur lt=GetTime() p.components.talker:Say(string.format([[MHP|%d|%d]],cur,max),0.05,true,true,true) end end) --M",
         "placer": false
       },
       {
@@ -82,38 +82,38 @@
       },
       {
         "id": "part-mxgt5we7-nv5cj",
-        "label": "Intercept private talker sync messages",
+        "label": "Hook private talker sync for Beefalo badges",
         "mode": "local",
-        "text": "local P=ThePlayer local T=P and P.components.talker if T and not T._mw_hook then T._mw_hook=true T.MWH=T.MWH or {} local o=T.Say T.Say=function(s,msg,...) if type(msg)==[[string]] then for _,f in pairs(T.MWH) do local ok,r=pcall(f,msg) if ok and r then return end end end return o(s,msg,...) end end --M",
+        "text": "local T=ThePlayer.components.talker if T then T.MWT=T.MWT or {} if not T._mw_tkhook then T._mw_tkhook=true local o=T.Say T.Say=function(s,msg,...) if type(msg)==[[string]] then for _,f in pairs(T.MWT) do local ok,r=pcall(f,msg) if ok and r then return end end end return o(s,msg,...) end end end --M",
         "placer": false
       },
       {
         "id": "part-mxgt5we7-wtxrh",
         "label": "Create and position the Beefalo status badge",
         "mode": "local",
-        "text": "local P=ThePlayer local c=P.HUD.controls if P._mb then P._mb:Kill() end local st=c.status local hr=st.heart local mb=require([[widgets/badge]])(nil,P,{.08,.68,.08,1},[[status_health]],nil,nil,true) st:AddChild(mb) P._mb=mb local p=hr:GetPosition() mb:SetPosition(p.x,p.y) local hw=mb:GetWorldPosition() local y0=hw.y mb:SetPosition(p.x,p.y+100) local s=(mb:GetWorldPosition().y-y0)/100 local W,H=TheSim:GetScreenSize() local function R(d,l,X,Y) mb:SetPosition(p.x+(X-hw.x)/s,p.y+(Y-hw.y)/s) end R(1,[[HEALTH]],W-0.2335*H,H-0.1726*H) mb:Hide() local F=rawget(_G,[[MW_Fade]]) if F then F(mb) end --M",
+        "text": "local P=ThePlayer local c=P.HUD.controls if P._mb then P._mb:Kill() end local st=c.status local hr=st.heart local mb=require([[widgets/badge]])(nil,P,{.08,.68,.08,1},[[status_health]],nil,nil,true) st:AddChild(mb) P._mb=mb local p=hr:GetPosition() mb:SetPosition(p.x,p.y) local hw=mb:GetWorldPosition() local y0=hw.y mb:SetPosition(p.x,p.y+100) local s=(mb:GetWorldPosition().y-y0)/100 local W,H=TheSim:GetScreenSize() local function R(d,l,X,Y) mb:SetPosition(p.x+(X-hw.x)/s,p.y+(Y-hw.y)/s) end R(1,[[HEALTH]],W-0.2335*H,H-0.1726*H) mb:Hide() local F=rawget(_G,[[MW_Fade]]) if F then F(mb) end--M",
         "placer": false
       },
       {
         "id": "part-mxgt5we7-owh1m",
         "label": "Update the badge with current Beefalo health",
         "mode": "local",
-        "text": "local P=ThePlayer local mb=P._mb local T=P.components.talker T.MWH=T.MWH or {} T.MWH.mhp=function(msg) local a,b=msg:match([[MHP:(%d+):(%d+)]]) if not a then return end a,b=tonumber(a),tonumber(b) mb.have=true mb:Show() mb:SetPercent(b>0 and a/b or 1,b) if mb.num then mb.num:SetString(tostring(a)) mb.num:Show() end return true end mb.OnUpdate=function() local r=P.replica.rider if not(r and r:IsRiding()) then mb:Hide() mb.nr=mb.nr or GetTime() if GetTime()-mb.nr>2 then mb.have=false end else mb.nr=nil if mb.have then mb:Show() end end end mb:StartUpdating() --M",
+        "text": "local P=ThePlayer local mb=P._mb local T=P.components.talker T.MWT=T.MWT or {} T.MWT.mhp=function(msg) local a,b=msg:match([[MHP|(%d+)|(%d+)]]) if not a then return end a,b=tonumber(a),tonumber(b) mb.have=true mb:Show() mb:SetPercent(b>0 and a/b or 1,b) if mb.num then mb.num:SetString(tostring(a)) mb.num:Show() end return true end mb.OnUpdate=function() local r=P.replica.rider if not(r and r:IsRiding()) then mb:Hide() mb.nr=mb.nr or GetTime() if GetTime()-mb.nr>2 then mb.have=false end else mb.nr=nil if mb.have then mb:Show() end end end mb:StartUpdating() --M",
         "placer": false
       }
     ]
   },
-  {
+    {
     "id": "clip-mxh0bsc7-tx6oe",
     "number": "9B",
     "label": "BEEFALO EXTRA BADGES (PRIVATE, NEEDS 9)",
-    "description": "Domestication % + buck timer without chat spam. Run after 9.",
+    "description": "Domestication % (bell icon) + buck timer (3-digit seconds, red at 5s). Run after 9.",
     "parts": [
       {
         "id": "part-mxh0bsc7-4ufuh",
-        "label": "Track Beefalo domestication and buck timer privately",
+        "label": "Track Beefalo domestication, tendency, saddle and buck timer privately",
         "mode": "remote",
-        "text": "local p=ThePlayer if p._mdt then p._mdt:Cancel() p._mdt=nil end local ld,lt,lb,ls,lw,cm,nb,lm=-1,nil,-99,nil,0,nil,false,0 local function tick() local m=p.components.rider and p.components.rider:GetMount() if m~=cm then cm=m ld,lt,lb,ls,lw,nb,lm=-1,nil,-99,nil,0,false,0 end if not m or not p.components.talker then return end local dm=m.components.domesticatable if dm then local pc=math.floor(dm:GetDomestication()*100+.5) local tn=m.tendency if not tn or tn==[[DEFAULT]] then local bv=0 for k,v in pairs(dm.tendencies or {}) do if v>bv then tn,bv=k,v end end end tn=tn or [[DEFAULT]] if pc~=ld or tn~=lt or GetTime()-lm>5 then ld,lt,lm=pc,tn,GetTime() p.components.talker:Say(string.format([[MDM:%d:%s]],pc,tostring(tn)),0.05,true,true,true) end end local rd=m.components.rideable local sd=rd and rd.saddle local sp=sd and sd.prefab or [[]] local t=m._bucktask local l=t and GetTaskRemaining(t) if l then l=math.max(0,math.floor(l+.5)) if l>lb+1 or sp~=ls or GetTime()-lw>5 then lw=GetTime() p.components.talker:Say(string.format([[MBK:%d:%s]],l,sp),0.05,true,true,true) end lb,ls=l,sp elseif not nb then nb=true p.components.talker:Say(string.format([[MBK:-1:%s]],sp),0.05,true,true,true) end end p._mdt=p:DoPeriodicTask(.5,function() pcall(tick) end) --M",
+        "text": "local p=ThePlayer if p._mdt then p._mdt:Cancel() p._mdt=nil end local ld,lt,lb,ls,lw,cm,nb,lm=-1,nil,-99,nil,0,nil,false,0 local function tick() local m=p.components.rider and p.components.rider:GetMount() if m~=cm then cm=m ld,lt,lb,ls,lw,nb,lm=-1,nil,-99,nil,0,false,0 end if not m or not p.components.talker then return end local dm=m.components.domesticatable if dm then local pc=math.floor(dm:GetDomestication()*100+.5) local tn=m.tendency if not tn or tn==[[DEFAULT]] then local bv=0 for k,v in pairs(dm.tendencies or {}) do if v>bv then tn,bv=k,v end end end tn=tn or [[DEFAULT]] if pc~=ld or tn~=lt or GetTime()-lm>5 then ld,lt,lm=pc,tn,GetTime() p.components.talker:Say(string.format([[MDM|%d|%s]],pc,tostring(tn)),0.05,true,true,true) end end local rd=m.components.rideable local sd=rd and rd.saddle local sp=sd and sd.prefab or [[]] local t=m._bucktask local l=t and GetTaskRemaining(t) if l then l=math.max(0,math.floor(l+.5)) if l>lb+1 or sp~=ls or GetTime()-lw>5 then lw=GetTime() p.components.talker:Say(string.format([[MBK|%d|%s]],l,sp),0.05,true,true,true) end lb,ls=l,sp elseif not nb then nb=true p.components.talker:Say(string.format([[MBK|-1|%s]],sp),0.05,true,true,true) end end p._mdt=p:DoPeriodicTask(.5,function() pcall(tick) end) --M",
         "placer": false
       },
       {
@@ -127,7 +127,7 @@
         "id": "part-mxh0bsc8-h8t36",
         "label": "Add the badge helpers and private talker handlers",
         "mode": "local",
-        "text": "local P=ThePlayer local md,mk=P._md,P._mk local T=P.components.talker T.MWH=T.MWH or {} local K={} rawset(_G,[[MW_BX]],K) local TC={RIDER={.2,.5,1},ORNERY={.9,.15,.15},PUDGY={.2,.8,.3},DEFAULT={.6,.6,.6}} function K.col(b,r,g,bl) for _,w in ipairs({b.anim,b.circular_meter}) do pcall(function() w:GetAnimState():SetMultColour(r,g,bl,.5) end) end end function K.icon(b,im) if b.im~=im then b.im=im pcall(function() b.ic:SetTexture(GetInventoryItemAtlas(im),im) end) end end T.MWH.mdm=function(msg) local a,n=msg:match([[MDM:(%d+):(%w+)]]) if not a then return end a=tonumber(a) local c=TC[n] or TC.DEFAULT md.have=true md:Show() md:SetPercent(a/100,100) K.col(md,c[1],c[2],c[3]) if md.num then md.num:SetString(a..[[%]]) md.num:Show() end return true end T.MWH.mbk=function(msg) local a,s=msg:match([[MBK:(-?%d+):([%w_]*)]]) if not a then return end a=tonumber(a) mk.sp=s mk.have=true mk:Show() if a<0 then mk.endt=nil if mk.num then mk.num:SetString([[?]]) mk.num:Show() end else mk.endt=GetTime()+a if a>(mk.tot or 0) then mk.tot=a end end return true end --M",
+        "text": "local P=ThePlayer local md,mk=P._md,P._mk local T=P.components.talker T.MWT=T.MWT or {} local K={} rawset(_G,[[MW_BX]],K) local TC={RIDER={.2,.5,1},ORNERY={.9,.15,.15},PUDGY={.2,.8,.3},DEFAULT={.6,.6,.6}} function K.col(b,r,g,bl) for _,w in ipairs({b.anim,b.circular_meter}) do pcall(function() w:GetAnimState():SetMultColour(r,g,bl,.5) end) end end function K.icon(b,im) if b.im~=im then b.im=im pcall(function() b.ic:SetTexture(GetInventoryItemAtlas(im),im) end) end end T.MWT.mdm=function(msg) local a,n=msg:match([[MDM|(%d+)|(%w+)]]) if not a then return end a=tonumber(a) local c=TC[n] or TC.DEFAULT md.have=true md:Show() md:SetPercent(a/100,100) K.col(md,c[1],c[2],c[3]) if md.num then md.num:SetString(a..[[%]]) md.num:Show() end return true end T.MWT.mbk=function(msg) local a,s=msg:match([[MBK|(-?%d+)|([%w_]*)]]) if not a then return end a=tonumber(a) mk.sp=s mk.have=true mk:Show() if a<0 then mk.endt=nil if mk.num then mk.num:SetString([[?]]) mk.num:Show() end else mk.endt=GetTime()+a if a>(mk.tot or 0) then mk.tot=a end end return true end --M",
         "placer": false
       },
       {
@@ -356,7 +356,7 @@
       }
     ]
   },
-  {
+   {
     "id": "group-17",
     "number": "17",
     "label": "BOSS & MOB HP BAR (PRIVATE / NO CHAT SPAM)",
@@ -372,7 +372,7 @@
         "id": "part-hpbar-2",
         "label": "Hook private talker sync and update bar animation",
         "mode": "local",
-        "text": "local BH=rawget(_G,[[BH]]) BH.up=function(n,a,b) local S=rawget(_G,[[BH]]) if not S or not S.r:IsValid() then return end if b<=0 then S.r:Hide() S.l=nil return end if S.n~=n then S.n=n S.l=nil end local f=math.max(0,math.min(1,a/b)) local B=S.B S.r:Show() S.fg:SetSize(math.max(1,B*f),14) S.fg:SetPosition(-B/2+B*f/2,0,0) if S.l and a<S.l then S.dm:SetString([[-]]..(S.l-a)) S.dm:SetPosition(-B/2+B*f,34,0) S.dm:Show() S.dm.inst:DoTaskInTime(1,function() S.dm:Hide() end) if S.t then S.t:Cancel() end S.t=S.r.inst:DoTaskInTime(.7,function() S.o=S.f S.tg:SetSize(math.max(1,B*S.o),14) S.tg:SetPosition(-B/2+B*S.o/2,0,0) end) else S.o=f end S.f=f S.l=a local o=math.max(S.o,f) S.tg:SetSize(math.max(1,B*o),14) S.tg:SetPosition(-B/2+B*o/2,0,0) S.nm:SetString(n) S.nu:SetString(a..[[ / ]]..b) end local T=ThePlayer.components.talker if T and not T._bh_hook then T._bh_hook=true local old_say=T.Say T.Say=function(self,script,...) if type(script)==[[string]] then local n,a,b=script:match([[BHP|(.-)|(%d+)|(%d+)]]) if n then local B=rawget(_G,[[BH]]) if B and B.up then pcall(B.up,n,tonumber(a),tonumber(b)) end return end end return old_say(self,script,...) end end --M",
+        "text": "local BH=rawget(_G,[[BH]]) BH.up=function(n,a,b) local S=rawget(_G,[[BH]]) if not S or not S.r:IsValid() then return end if b<=0 then S.r:Hide() S.l=nil return end if S.n~=n then S.n=n S.l=nil end local f=math.max(0,math.min(1,a/b)) local B=S.B S.r:Show() S.fg:SetSize(math.max(1,B*f),14) S.fg:SetPosition(-B/2+B*f/2,0,0) if S.l and a<S.l then S.dm:SetString([[-]]..(S.l-a)) S.dm:SetPosition(-B/2+B*f,34,0) S.dm:Show() S.dm.inst:DoTaskInTime(1,function() S.dm:Hide() end) if S.t then S.t:Cancel() end S.t=S.r.inst:DoTaskInTime(.7,function() S.o=S.f S.tg:SetSize(math.max(1,B*S.o),14) S.tg:SetPosition(-B/2+B*S.o/2,0,0) end) else S.o=f end S.f=f S.l=a local o=math.max(S.o,f) S.tg:SetSize(math.max(1,B*o),14) S.tg:SetPosition(-B/2+B*o/2,0,0) S.nm:SetString(n) S.nu:SetString(a..[[ / ]]..b) end local T=ThePlayer.components.talker if T then T.MWT=T.MWT or {} if not T._mw_tkhook then T._mw_tkhook=true local o=T.Say T.Say=function(s,msg,...) if type(msg)==[[string]] then for _,f in pairs(T.MWT) do local ok,r=pcall(f,msg) if ok and r then return end end end return o(s,msg,...) end end T.MWT.bhp=function(msg) local n,a,b=msg:match([[BHP|(.-)|(%d+)|(%d+)]]) if n then local B=rawget(_G,[[BH]]) if B and B.up then pcall(B.up,n,tonumber(a),tonumber(b)) end return true end end end --M",
         "placer": false
       },
       {
