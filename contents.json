@@ -569,6 +569,7 @@
       }
     ]
   },{
+ {
   "id": "group-17",
   "number": "17",
   "label": "BOSS & MOB HP BAR (PRIVATE)",
@@ -596,16 +597,16 @@
     },
     {
       "id": "part-hpbar-4",
-      "label": "Sync HP data privately via local chat hook",
+      "label": "Track target HP locally without chat announce",
       "mode": "local",
-      "text": "local H=ChatHistory H.OrigAdd=H.OrigAdd or H.AddToHistory H.MWH=H.MWH or {} H.AddToHistory=function(s,t,u,n,nm,msg,...) if type(msg)==[[string]] then for _,f in pairs(H.MWH) do local ok,r=pcall(f,t,msg) if ok and r then return end end end return H.OrigAdd(s,t,u,n,nm,msg,...) end H.MWH.bhp=function(t,msg) local who,n,a,b=msg:match([[BHP:(.-):(.-):(%d+):(%d+)]]) if not who then return end if who==ThePlayer:GetDisplayName() and n and BH and BH.up then pcall(BH.up,n,tonumber(a),tonumber(b)) end return true end --M",
+      "text": "local P=ThePlayer if P._bhp then P._bhp:Cancel() P._bhp=nil end local last_tar,hide_t,last_k=nil,0,([[]]) P._bhp=P:DoPeriodicTask(0.1,function() local pc=P.components.playercontroller local tar=(pc and pc.GetControllerAttackTarget and pc:IsControllerTargetLocked() and pc:GetControllerAttackTarget()) or (P.replica.combat and P.replica.combat:GetTarget()) if tar and tar:IsValid() then last_tar=tar hide_t=GetTime()+5.0 end local nm,cur,mx=([[]]),0,0 if last_tar and last_tar:IsValid() and GetTime()<hide_t then nm=last_tar:GetDisplayName() or last_tar.prefab or ([[Target]]) local h=last_tar.components and last_tar.components.health local rh=last_tar.replica and last_tar.replica.health if h then cur=math.floor((h.currenthealth or 0)+.5) mx=math.floor((h.maxhealth or 0)+.5) elseif rh and rh.GetCurrentHealth and rh.GetMaxHealth then cur=math.floor((rh:GetCurrentHealth() or 0)+.5) mx=math.floor((rh:GetMaxHealth() or 0)+.5) end end local k=nm..[[|]]..cur..[[|]]..mx if k~=last_k then last_k=k if BH and BH.up then pcall(BH.up,nm,cur,mx) end end end) --M",
       "placer": false
     },
     {
       "id": "part-hpbar-5",
-      "label": "Track combat target HP privately (host required)",
-      "mode": "remote",
-      "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end if p._bh_hit then p:RemoveEventCallback([[onhitother]],p._bh_hit) end local last,last_tar,hide_t=([[]]),nil,0 p._bh_hit=function(_,d) if d and d.target and d.target:IsValid() and d.target.components.health then last_tar=d.target hide_t=GetTime()+5.0 end end p:ListenForEvent([[onhitother]],p._bh_hit) p._bhp=p:DoPeriodicTask(0.15,function() local target=p.components.combat and p.components.combat.target if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+5.0 end local me=p:GetDisplayName():gsub([[:]],[[ ]]) local s=string.format([[BHP:%s:0:0:0]],me) if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health local nm=last_tar:GetDisplayName():gsub([[:]],[[ ]]) s=string.format([[BHP:%s:%s:%d:%d]],me,nm,math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s c_announce(s) end end) --M",
+      "label": "Clear legacy remote announcer loop",
+      "mode": "local",
+      "text": "local p=ThePlayer if p then if p._bhp then p._bhp:Cancel() p._bhp=nil end if p._bh_hit then p:RemoveEventCallback([[onhitother]],p._bh_hit) p._bh_hit=nil end end --M",
       "placer": false
     }
   ]
