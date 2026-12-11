@@ -1,3 +1,4 @@
+[
   {
     "id": "clip-0",
     "number": "0",
@@ -18,7 +19,7 @@
         "placer": false
       }
     ]
-  },,
+  },
   {
     "id": "clip-1",
     "number": "1",
@@ -568,7 +569,7 @@
       }
     ]
   },
-    {
+  {
     "id": "group-17",
     "number": "17",
     "label": "BOSS & MOB HP BAR (PRIVATE)",
