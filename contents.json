@@ -381,7 +381,7 @@
         "mode": "remote",
         "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end local last,lt,ht=([[]]),nil,0 local function set_t(e) if e and e:IsValid() and e~=p and e.components.health and not e.components.health:IsDead() and not e:HasTag([[player]]) then lt=e ht=GetTime()+5 end end if p._bhp_h1 then p:RemoveEventCallback([[onhitother]],p._bhp_h1) end if p._bhp_h2 then p:RemoveEventCallback([[attacked]],p._bhp_h2) end p._bhp_h1=function(_,d) if d then set_t(d.target) end end p._bhp_h2=function(_,d) if d then set_t(d.attacker) end end p:ListenForEvent([[onhitother]],p._bhp_h1) p:ListenForEvent([[attacked]],p._bhp_h2) p._bhp=p:DoPeriodicTask(0.15,function() local cb=p.components.combat if cb and cb.target then set_t(cb.target) end local s=[[BHP|0|0|0]] if lt and lt:IsValid() and lt.components.health and not lt.components.health:IsDead() and GetTime()<ht then local h=lt.components.health s=string.format([[BHP|%s|%d|%d]],(lt:GetDisplayName():gsub([[|]],[[ ]])),math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last and p.components.talker then last=s p.components.talker:Say(s,0.05,true,true,true) end end) --M",
         "placer": false
-      }
+      }      
     ]
   },
   {
