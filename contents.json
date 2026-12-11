@@ -570,47 +570,42 @@
     ]
   },
   {
-    "id": "group-17",
-    "number": "17",
-    "label": "BOSS & MOB HP BAR (PRIVATE)",
-    "parts": [
-      {
-        "id": "part-hpbar-1",
-        "label": "Create HP bar frame",
-        "mode": "local",
-        "text": "local Wd,Im=require([[widgets/widget]]),require([[widgets/image]]) local P=ThePlayer local c=P.HUD.controls if P._bhw then P._bhw:Kill() end local W,H=TheSim:GetScreenSize() local k=c:GetScale().x local w=c:GetWorldPosition() local B=300 local r=c:AddChild(Wd([[bhp]])) r:SetPosition((W/2-w.x)/k,(H-w.y)/k-130,0) local function M(a,b,R,G,Bl) local i=r:AddChild(Im([[images/global.xml]],[[square.tex]])) i:SetSize(a,b) i:SetTint(R,G,Bl,1) return i end M(B+12,26,.55,.42,.22) M(B+6,20,.05,.03,.03) local tg=M(B,14,.95,.8,.15) local fg=M(B,14,.8,.1,.1) r:Hide() P._bhw=r BH={r=r,fg=fg,tg=tg,B=B,o=1,f=1} --M",
-        "placer": false
-      },
-      {
-        "id": "part-hpbar-2",
-        "label": "Create HP bar text and damage popup",
-        "mode": "local",
-        "text": "local Im,Tx=require([[widgets/image]]),require([[widgets/text]]) local r=BH.r local p=r:AddChild(Im([[images/global.xml]],[[square.tex]])) p:SetSize(130,24) p:SetTint(.55,.42,.22,1) p:SetPosition(0,-26,0) local q=r:AddChild(Im([[images/global.xml]],[[square.tex]])) q:SetSize(124,18) q:SetTint(.05,.03,.03,1) q:SetPosition(0,-26,0) BH.nm=r:AddChild(Tx(NUMBERFONT,30,([[]]))) BH.nm:SetPosition(0,26,0) BH.nu=r:AddChild(Tx(NUMBERFONT,22,([[]]))) BH.nu:SetPosition(0,-26,0) BH.dm=r:AddChild(Tx(NUMBERFONT,26,([[]]))) BH.dm:SetColour(1,.5,.1,1) BH.dm:Hide() --M",
-        "placer": false
-      },
-      {
-        "id": "part-hpbar-3",
-        "label": "Update HP bar animation",
-        "mode": "local",
-        "text": "BH.up=function(n,a,b) local S=BH if b<=0 then S.r:Hide() S.l=nil return end if S.n~=n then S.n=n S.l=nil end local f=math.max(0,math.min(1,a/b)) local B=S.B S.r:Show() S.fg:SetSize(math.max(1,B*f),14) S.fg:SetPosition(-B/2+B*f/2,0,0) if S.l and a<S.l then S.dm:SetString([[-]]..(S.l-a)) S.dm:SetPosition(-B/2+B*f,34,0) S.dm:Show() S.dm.inst:DoTaskInTime(1,function() S.dm:Hide() end) if S.t then S.t:Cancel() end S.t=S.r.inst:DoTaskInTime(.7,function() S.o=S.f S.tg:SetSize(math.max(1,B*S.o),14) S.tg:SetPosition(-B/2+B*S.o/2,0,0) end) else S.o=f end S.f=f S.l=a local o=math.max(S.o,f) S.tg:SetSize(math.max(1,B*o),14) S.tg:SetPosition(-B/2+B*o/2,0,0) S.nm:SetString(n) S.nu:SetString(a..[[ / ]]..b) end --M",
-        "placer": false
-      },
-      {
-        "id": "part-hpbar-4",
-        "label": "Sync HP data privately via filtered chat hook",
-        "mode": "local",
-        "text": "local H=ChatHistory H.OrigAdd=H.OrigAdd or H.AddToHistory H.MWH=H.MWH or {} H.AddToHistory=function(s,t,u,n,nm,msg,...) if type(msg)==[[string]] then for _,f in pairs(H.MWH) do local ok,r=pcall(f,t,msg) if ok and r then return end end end return H.OrigAdd(s,t,u,n,nm,msg,...) end H.MWH.bhp=function(t,msg) local n,a,b=msg:match([[BHP:(.-):(%d+):(%d+)]]) if not n then return end if BH and BH.up then pcall(BH.up,n,tonumber(a),tonumber(b)) end return true end --M",
-        "placer": false
-      },
-      {
-        "id": "part-hpbar-5",
-        "label": "Track combat target HP privately (host required)",
-        "mode": "remote",
-        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end if p._bh_hit then p:RemoveEventCallback([[onhitother]],p._bh_hit) end local last,last_tar,hide_t=([[]]),nil,0 p._bh_hit=function(_,d) if d and d.target and d.target:IsValid() and d.target.components.health then last_tar=d.target hide_t=GetTime()+5.0 end end p:ListenForEvent([[onhitother]],p._bh_hit) p._bhp=p:DoPeriodicTask(0.15,function() local target=p.components.combat and p.components.combat.target if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+5.0 end local s=[[BHP:0:0:0]] if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health local nm=last_tar:GetDisplayName():gsub([[:]],[[ ]]) s=string.format([[BHP:%s:%d:%d]],nm,math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s c_announce(s) end end) --M",
-        "placer": false
-      }
-    ]
-  },
+  "id": "group-17",
+  "name": "17 HP Bar",
+  "description": "Display enemy health bar privately using player_classified net_string",
+  "parts": [
+    {
+      "id": "part-hpbar-1",
+      "mode": "local",
+      "description": "Init HP bar UI container",
+      "text": "local W=require([[widgets/widget]]) local T=require([[widgets/text]]) local I=require([[widgets/image]]) if BH and BH.r and BH.r.inst:IsValid() then BH.r:Kill() end BH={} local r=ThePlayer.HUD.controls:AddChild(W([[bh]])) r:SetHAnchor(0) r:SetVAnchor(1) r:SetPosition(0,-55,0) r:Hide() BH.r=r --M"
+    },
+    {
+      "id": "part-hpbar-2",
+      "mode": "local",
+      "description": "Create HP bar background and fill bar",
+      "text": "local I=require([[widgets/image]]) local bg=BH.r:AddChild(I([[images/global.xml]],[[square.tex]])) bg:SetSize(244,24) bg:SetTint(0,0,0,0.75) local bar=BH.r:AddChild(I([[images/global.xml]],[[square.tex]])) bar:SetSize(240,20) bar:SetTint(0.85,0.15,0.15,0.95) BH.bg=bg BH.bar=bar --M"
+    },
+    {
+      "id": "part-hpbar-3",
+      "mode": "local",
+      "description": "Create HP bar text and update function BH.up",
+      "text": "local T=require([[widgets/text]]) local tx=BH.r:AddChild(T(UIFONT,20)) tx:SetPosition(0,0,0) BH.tx=tx BH.up=function(n,a,b) if not BH.r or not BH.r.inst:IsValid() then return end if not b or b<=0 or a<=0 then BH.r:Hide() return end BH.n=n BH.l=a BH.m=b local p=math.max(0,math.min(1,a/b)) BH.bar:SetSize(240*p,20) BH.bar:SetPosition(-120*(1-p),0,0) BH.tx:SetString(string.format([[%s: %d / %d]],n,a,b)) BH.r:Show() end --M"
+    },
+    {
+      "id": "part-hpbar-4",
+      "mode": "local",
+      "description": "Sync HP data privately via player_classified net_string",
+      "text": "local P=ThePlayer local C=P.player_classified local v=net_string(C.GUID,[[mw_bhp]],[[mw_bhpd]]) C:ListenForEvent([[mw_bhpd]],function() local n,a,b=v:value():match([[BHP:(.-):(%d+):(%d+)]]) if n and BH and BH.up then pcall(BH.up,n,tonumber(a),tonumber(b)) end end) --M"
+    },
+    {
+      "id": "part-hpbar-5",
+      "mode": "remote",
+      "description": "Broadcast target HP privately via player_classified net_string",
+      "text": "local p=ThePlayer local C=p.player_classified local v=net_string(C.GUID,[[mw_bhp]],[[mw_bhpd]]) if p._bhp then p._bhp:Cancel() p._bhp=nil end if p._bh_hit then p:RemoveEventCallback([[onhitother]],p._bh_hit) end local last,last_tar,hide_t=([[]]),nil,0 p._bh_hit=function(_,d) if d and d.target and d.target:IsValid() and d.target.components.health then last_tar=d.target hide_t=GetTime()+5.0 end end p:ListenForEvent([[onhitother]],p._bh_hit) p._bhp=p:DoPeriodicTask(0.15,function() local target=p.components.combat and p.components.combat.target if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+5.0 end local s=[[BHP:0:0:0]] if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health local nm=last_tar:GetDisplayName():gsub([[:]],[[ ]]) s=string.format([[BHP:%s:%d:%d]],nm,math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s v:set(s) end end) --M"
+    }
+  ]
+},
   {
     "id": "clip-mxbj1v0s-i9x60",
     "number": "18",
