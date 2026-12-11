@@ -1,555 +1,1244 @@
+-- commandscreen.lua : test-server command macro manager for DST mobile (mw_macro)
+-- Load with: MW_L("http://192.168.254.143:8080/commandscreen.lua")
+-- Matching uses the same cleanup rules as mw-compare, so lines that the game rewrote
+-- ([[x]] -> "x", ("x") -> "x", non-ASCII escapes, trailing --M tags) still count as installed.
+-- Parts whose label starts with Alternative / Remove / Optional get their own sub-row:
+--   Alternative = replaces the part right before it (only one of them is saved at a time)
+--   Remove      = one-shot, never saved, never part of the clip's own Run
+--   Optional    = separate Install / Disable, not needed for the clip to count as enabled
+
+-- Offline use: tap "Save Offline" once while online (stores this file, btnplacer.lua and contents.json in
+-- the game's storage). "Local first / Online first" picks which copy is tried first; the other is the fallback.
+-- Open it offline later with MW_LO() (paste it once into the macro).
+
 local Screen = require "widgets/screen"
 local Widget = require "widgets/widget"
 local Text = require "widgets/text"
-local TextButton = require "widgets/textbutton"
 local Image = require "widgets/image"
+local ImageButton = require "widgets/imagebutton"
 
-local ST = rawget(_G, "MW_STATE")
-if not ST then
-    ST = {
-        active = {},
-        filter = "ALL",
-        page = 1,
-        step = 25,
-        cfg = {},
-    }
-    rawset(_G, "MW_STATE", ST)
+local function pc(f, ...)
+    local ok, res = pcall(f, ...)
+    return ok and res or nil
 end
 
-local MACROS = {
-    { id = "hp", num = "1", name = "Boss & Mob Health Bar (host required)", file = "HPbar.lua" },
-    { id = "rot", num = "2", name = "Camera Rotation Buttons", file = "rotation.lua" },
+-- Prefer official DST templates when present; fall back cleanly on mobile.
+local TEMPLATES = pc(function() return require "widgets/redux/templates" end)
+local UICOLOURS = rawget(_G, "UICOLOURS") or {
+    GOLD = {1, .8, .2, 1},
+    GOLD_SELECTED = {1, .84, .3, 1},
+    GOLD_UNIMPORTANT = {.8, .7, .5, 1},
+    GOLD_CLICKABLE = {.9, .75, .35, 1},
+    WHITE = {1, 1, 1, 1},
+    GREY = {.7, .7, .7, 1},
+    BLACK = {0, 0, 0, 1},
 }
+local HEADERFONT = rawget(_G, "HEADERFONT") or UIFONT
+local CHATFONT = rawget(_G, "CHATFONT") or UIFONT
+local BODYTEXTFONT = rawget(_G, "BODYTEXTFONT") or UIFONT
 
-local function MakeGoldButton(parent, label, w, h, text_size, on_click, disabled)
-    local holder = parent:AddChild(Widget("gold_btn"))
-    local border = holder:AddChild(Image("images/global.xml", "square.tex"))
-    border:SetSize(w + 4, h + 4)
-    border:SetTint(disabled and 0.25 or 0.45, disabled and 0.22 or 0.35, disabled and 0.18 or 0.15, 1)
+local TEST_BASE = rawget(_G, "MW_TB") or "http://192.168.254.143:8080/"
+local JSON_URL = rawget(_G, "MW_TJ") or (TEST_BASE:gsub("/+$", "") .. "/contents.json")
+local DIM = rawget(_G, "MW_CSA") or .18 -- keep the game visible behind the command screen
+local NL = string.char(10)
 
-    local bg = holder:AddChild(Image("images/global.xml", "square.tex"))
-    bg:SetSize(w, h)
-    if disabled then
-        bg:SetTint(0.22, 0.22, 0.24, 0.9)
+local function say(m, q)
+    local f = rawget(_G, "MW_P")
+    if f then
+        f(m, q)
     else
-        bg:SetTint(0.92, 0.80, 0.45, 1)
+        print(tostring(m))
     end
-
-    local btn = holder:AddChild(TextButton())
-    btn:SetText(label)
-    btn:SetTextSize(text_size or 20)
-    if disabled then
-        btn:SetColour(0.45, 0.45, 0.48, 1)
-    else
-        btn:SetColour(0.12, 0.08, 0.04, 1)
-        btn:SetOverColour(0.35, 0.15, 0.02, 1)
-        btn:SetOnClick(on_click)
-    end
-    return holder
 end
 
-local function ScanHUDTargets()
-    local list = {}
-    if not ThePlayer or not ThePlayer.HUD or not ThePlayer.HUD.controls then return list end
-    local c = ThePlayer.HUD.controls
-
-    local BH = rawget(_G, "BH")
-    if BH and BH.r and BH.r:IsValid() then
-        table.insert(list, { id = "hp", label = "HP Bar", widget = BH.r, def_scale = 1.0 })
-    end
-
-    if ThePlayer._rot then
-        for idx, b in ipairs(ThePlayer._rot) do
-            if b and b:IsValid() then
-                local id = b._rot_id or ("rot_" .. idx)
-                local lbl = (id == "rot_l") and "Rotate Left" or "Rotate Right"
-                table.insert(list, { id = id, label = lbl, widget = b, def_scale = 1.1 })
-            end
+local function split(s)
+    local t = {}
+    if s then
+        for l in s:gmatch("[^" .. NL .. "]+") do
+            t[#t + 1] = l
         end
     end
-
-    if c._mw_float_btn and c._mw_float_btn:IsValid() then
-        table.insert(list, { id = "menu_btn", label = "MENU Button", widget = c._mw_float_btn, def_scale = 1.0 })
-    end
-
-    return list
+    return t
 end
 
-local function ApplyWidgetConfig(item)
-    if not item or not item.widget or not item.widget:IsValid() then return end
-    local saved = ST.cfg[item.id]
-    if not saved then
-        local p = item.widget:GetPosition()
-        local s = item.widget:GetScale().x
-        saved = { x = math.floor(p.x + 0.5), y = math.floor(p.y + 0.5), scale = s > 0 and s or (item.def_scale or 1.0) }
-        ST.cfg[item.id] = saved
-    end
-    item.widget:SetPosition(saved.x, saved.y, 0)
-    item.widget:SetScale(saved.scale)
+local function partNeedsHost(p)
+    if not p then return false end
+    if p.mode == "remote" then return true end
+    local txt = tostring(p.text or "")
+    return txt:find("SendRemoteExecute", 1, true) ~= nil
+        or txt:find("LocalRemoteExecute", 1, true) ~= nil
 end
 
-local function ApplyAllConfigs()
-    local targets = ScanHUDTargets()
-    for _, it in ipairs(targets) do
-        ApplyWidgetConfig(it)
+local function clipNeedsHost(c)
+    if not c or not c.parts then return false end
+    for _, p in ipairs(c.parts) do
+        if partNeedsHost(p) then return true end
     end
+    return false
 end
 
-local function EnsureFloatingButton()
-    if not ThePlayer or not ThePlayer.HUD or not ThePlayer.HUD.controls then return end
-    local c = ThePlayer.HUD.controls
-    if c._mw_float_btn then
-        c._mw_float_btn:Kill()
-        c._mw_float_btn = nil
+local function withHostTag(name, needsHost)
+    local s = tostring(name or "")
+    if needsHost then
+        return s .. " (host required)"
     end
+    return s
+end
 
-    local root = c:AddChild(Widget("mw_float_root"))
-    local W, H = TheSim:GetScreenSize()
-    local k = c:GetScale().x
-    local w = c:GetWorldPosition()
+---------------------------------------------------------------- offline store
+-- Text files live in the game's root storage (flat names, plain text, no subfolders).
+-- Big files are cut into chunks; an index file "mw_off_<name>" holds  chunks|length|hash.
+-- Mode file "mw_off_mode": "1" = use the offline copy first, anything else = try the network first.
+local OFF_CHUNK = 30000
 
-    local saved = ST.cfg.menu_btn
-    if saved then
-        root:SetPosition(saved.x, saved.y, 0)
-        root:SetScale(saved.scale)
-    else
-        root:SetPosition(-w.x / k + 55, (H - w.y) / k - 155, 0)
-    end
+local function hashOf(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    return string.format("%08x", h)
+end
 
-    local border = root:AddChild(Image("images/global.xml", "square.tex"))
-    border:SetSize(54, 34)
-    border:SetTint(0.55, 0.42, 0.22, 0.95)
-
-    local bg = root:AddChild(Image("images/global.xml", "square.tex"))
-    bg:SetSize(50, 30)
-    bg:SetTint(0.12, 0.10, 0.08, 0.9)
-
-    local btn = root:AddChild(TextButton())
-    btn:SetText("MENU")
-    btn:SetTextSize(18)
-    btn:SetColour(0.95, 0.82, 0.45, 1)
-    btn:SetOnClick(function()
-        local open_fn = rawget(_G, "MW_OpenMenu")
-        if open_fn then open_fn() end
+local function getP(name, cb)
+    local ok = pcall(function()
+        TheSim:GetPersistentString(name, function(o, d) cb(o and d or nil) end)
     end)
-
-    c._mw_float_btn = root
+    if not ok then cb(nil) end
 end
 
-local ButtonPlacerScreen = Class(Screen, function(self)
-    Screen._ctor(self, "ButtonPlacerScreen")
+local function setP(name, data, cb)
+    local ok = pcall(function()
+        TheSim:SetPersistentString(name, data, false, function() if cb then cb() end end)
+    end)
+    if not ok and cb then cb() end
+end
 
-    local targets = ScanHUDTargets()
-    local sel_idx = 1
-    local backup_cfg = {}
-    for _, it in ipairs(targets) do
-        ApplyWidgetConfig(it)
-        local c = ST.cfg[it.id]
-        backup_cfg[it.id] = { x = c.x, y = c.y, scale = c.scale }
-        if it.id == "hp" and it.widget then it.widget:Show() end
-    end
-
-    local root = self:AddChild(Widget("placer_root"))
-    root:SetHAnchor(ANCHOR_MIDDLE)
-    root:SetVAnchor(ANCHOR_MIDDLE)
-
-    local W_P, H_P = 460, 340
-
-    local bg = root:AddChild(Image("images/global.xml", "square.tex"))
-    bg:SetSize(W_P, H_P)
-    bg:SetTint(0.06, 0.06, 0.06, 0.72)
-
-    local top_bar = root:AddChild(Image("images/global.xml", "square.tex"))
-    top_bar:SetSize(W_P, 34)
-    top_bar:SetPosition(0, H_P / 2 - 17, 0)
-    top_bar:SetTint(0.05, 0.05, 0.05, 0.9)
-
-    local header = root:AddChild(Text(TITLEFONT, 20, "BUTTON PLACER - DRAG HERE"))
-    header:SetPosition(0, H_P / 2 - 17, 0)
-    header:SetColour(0.95, 0.92, 0.85, 1)
-
-    local cur_lbl = root:AddChild(Text(BODYTEXTFONT, 19, "No HUD buttons found"))
-    cur_lbl:SetPosition(0, H_P / 2 - 54, 0)
-    cur_lbl:SetColour(1, 0.9, 0.65, 1)
-
-    local step_lbl = root:AddChild(Text(BODYTEXTFONT, 18, "Step: " .. ST.step .. " px"))
-    step_lbl:SetPosition(0, H_P / 2 - 92, 0)
-    step_lbl:SetColour(0.9, 0.9, 0.9, 1)
-
-    local track = root:AddChild(Image("images/global.xml", "square.tex"))
-    track:SetSize(4, 150)
-    track:SetPosition(175, -10, 0)
-    track:SetTint(0.15, 0.15, 0.15, 0.9)
-
-    local size_txt = root:AddChild(Text(BODYTEXTFONT, 15, "S\nI\nZ\nE"))
-    size_txt:SetPosition(150, -10, 0)
-    size_txt:SetColour(0.85, 0.85, 0.85, 1)
-
-    local knob = root:AddChild(Image("images/global.xml", "square.tex"))
-    knob:SetSize(22, 4)
-    knob:SetPosition(175, -10, 0)
-    knob:SetTint(1, 0.9, 0.6, 1)
-
-    local scale_btn_holder = root:AddChild(Widget("scale_val"))
-    scale_btn_holder:SetPosition(175, -102, 0)
-    local scale_bg = scale_btn_holder:AddChild(Image("images/global.xml", "square.tex"))
-    scale_bg:SetSize(46, 22)
-    scale_bg:SetTint(0.92, 0.80, 0.45, 1)
-    local scale_btn = scale_btn_holder:AddChild(TextButton())
-    scale_btn:SetText("1.0x")
-    scale_btn:SetTextSize(15)
-    scale_btn:SetColour(0.1, 0.08, 0.04, 1)
-
-    local function RefreshUI()
-        step_lbl:SetString("Step: " .. ST.step .. " px")
-        if #targets == 0 then
-            cur_lbl:SetString("No HUD buttons found")
-            scale_btn:SetText("1.0x")
-            knob:SetPosition(175, -10, 0)
+local function offSave(name, text, cb) -- cb(ok, info)
+    local parts = {}
+    for i = 1, math.max(1, #text), OFF_CHUNK do parts[#parts + 1] = text:sub(i, i + OFF_CHUNK - 1) end
+    local function step(i)
+        if i > #parts then
+            setP("mw_off_" .. name, #parts .. "|" .. #text .. "|" .. hashOf(text), function() cb(true, #text) end)
             return
         end
-        if sel_idx > #targets then sel_idx = 1 end
-        if sel_idx < 1 then sel_idx = #targets end
-        local it = targets[sel_idx]
-        local c = ST.cfg[it.id]
-        cur_lbl:SetString(it.label .. " (" .. sel_idx .. "/" .. #targets .. ")")
-        scale_btn:SetText(string.format("%.1fx", c.scale))
-        local ratio = math.max(0, math.min(1, (c.scale - 0.5) / 1.3))
-        knob:SetPosition(175, -75 + ratio * 130, 0)
+        setP("mw_off_" .. name .. "_" .. i, parts[i], function() step(i + 1) end)
     end
+    step(1)
+end
 
-    local function Nudge(dx, dy)
-        if #targets == 0 then return end
-        local it = targets[sel_idx]
-        local c = ST.cfg[it.id]
-        c.x = c.x + dx * ST.step
-        c.y = c.y + dy * ST.step
-        ApplyWidgetConfig(it)
+local function offLoad(name, cb) -- cb(text) or cb(nil, why)
+    getP("mw_off_" .. name, function(idx)
+        local n, len, h = tostring(idx or ""):match("^(%d+)|(%d+)|(%x+)")
+        if not n then cb(nil, "no offline copy of " .. name) return end
+        n, len = tonumber(n), tonumber(len)
+        local acc = {}
+        local function step(i)
+            if i > n then
+                local t = table.concat(acc)
+                if #t == len and hashOf(t) == h then cb(t) else cb(nil, "offline " .. name .. " is damaged") end
+                return
+            end
+            getP("mw_off_" .. name .. "_" .. i, function(c)
+                if not c then cb(nil, "offline " .. name .. " is incomplete") return end
+                acc[i] = c
+                step(i + 1)
+            end)
+        end
+        step(1)
+    end)
+end
+
+-- One-line command that starts this screen from the stored copy (same text as MW_open_offline.txt).
+local OPENER = [==[TheSim:GetPersistentString([[mw_off_cs]],function(ok,x) local n=ok and x and tonumber(x:match([[^(%d+)|]])) if not n then Networking_SystemMessage([[no offline copy: tap Save Offline once]]) return end local t,i={},0 local function g() i=i+1 if i>n then local f,e=loadstring(table.concat(t),[[=mwoff]]) if not f then Networking_SystemMessage([[syntax: ]]..tostring(e)) return end local o,r=pcall(f) if not o then Networking_SystemMessage([[run: ]]..tostring(r)) end return end TheSim:GetPersistentString([[mw_off_cs_]]..i,function(k,d) if not k then Networking_SystemMessage([[offline copy incomplete]]) return end t[i]=d g() end) end g() end) --RUN]==]
+
+-- Put the opener into the console history so the console only needs: open, up-arrow, run (local mode).
+local function queueOpener()
+    local cs = rawget(_G, "ConsoleScreenSettings")
+    if not (cs and type(cs.AddLastExecutedCommand) == "function") then return false end
+    local ok = pcall(function()
+        cs:AddLastExecutedCommand(OPENER, false)
+        if type(cs.Save) == "function" then cs:Save() end
+    end)
+    return ok
+end
+
+-- cb(text, source). Network first unless the mode file says offline first; always falls back to the other.
+local function getText(url, name, cb)
+    local function net(fallback)
+        TheSim:QueryServer(url, function(a, b)
+            if a and b and #a > 0 then
+                cb(a, "online")
+            elseif fallback then
+                offLoad(name, function(t, why) cb(t, t and "offline copy" or why) end)
+            else
+                cb(nil, "fetch failed: " .. url)
+            end
+        end, "GET")
     end
-
-    local prev_btn = MakeGoldButton(root, "<", 34, 26, 18, function()
-        sel_idx = sel_idx - 1
-        RefreshUI()
-    end)
-    prev_btn:SetPosition(-135, H_P / 2 - 54, 0)
-
-    local next_btn = MakeGoldButton(root, ">", 34, 26, 18, function()
-        sel_idx = sel_idx + 1
-        RefreshUI()
-    end)
-    next_btn:SetPosition(135, H_P / 2 - 54, 0)
-
-    local step_m = MakeGoldButton(root, "-", 38, 24, 18, function()
-        local steps = { 5, 10, 25, 50, 100 }
-        for i, v in ipairs(steps) do
-            if v == ST.step and i > 1 then ST.step = steps[i - 1] break end
+    getP("mw_off_mode", function(m)
+        if m and m:sub(1, 1) == "1" then
+            offLoad(name, function(t) if t then cb(t, "offline copy") else net(false) end end)
+        else
+            net(true)
         end
-        RefreshUI()
     end)
-    step_m:SetPosition(-115, H_P / 2 - 92, 0)
+end
 
-    local step_p = MakeGoldButton(root, "+", 38, 24, 18, function()
-        local steps = { 5, 10, 25, 50, 100 }
-        for i, v in ipairs(steps) do
-            if v == ST.step and i < #steps then ST.step = steps[i + 1] break end
-        end
-        RefreshUI()
-    end)
-    step_p:SetPosition(115, H_P / 2 - 92, 0)
-
-    local up_b = MakeGoldButton(root, "^", 46, 30, 18, function() Nudge(0, 1) end)
-    up_b:SetPosition(0, 28, 0)
-
-    local dn_b = MakeGoldButton(root, "v", 46, 30, 18, function() Nudge(0, -1) end)
-    dn_b:SetPosition(0, -56, 0)
-
-    local lt_b = MakeGoldButton(root, "<", 46, 30, 18, function() Nudge(-1, 0) end)
-    lt_b:SetPosition(-58, -14, 0)
-
-    local rt_b = MakeGoldButton(root, ">", 46, 30, 18, function() Nudge(1, 0) end)
-    rt_b:SetPosition(58, -14, 0)
-
-    scale_btn:SetOnClick(function()
-        if #targets == 0 then return end
-        local it = targets[sel_idx]
-        local c = ST.cfg[it.id]
-        c.scale = c.scale + 0.1
-        if c.scale > 1.8 then c.scale = 0.6 end
-        ApplyWidgetConfig(it)
-        RefreshUI()
-    end)
-
-    local dragging = false
-    local last_mx, last_my = 0, 0
-    bg.OnMouseButton = function(_, button, down, x, y)
-        if button == MOUSEBUTTON_LEFT then
-            dragging = down
-            last_mx, last_my = x, y
-            return true
-        end
+-- Download the three files and store them; cb(done, msg)
+local function saveAllOffline(progress, cb)
+    local base = TEST_BASE:gsub("/+$", "")
+    local jobs = {
+        { JSON_URL, "json", "command list" },
+        { base .. "/btnplacer.lua", "bp", "button placer" },
+        { base .. "/commandscreen.lua", "cs", "macro manager" },
+    }
+    local function nextJob(i)
+        if i > #jobs then cb(true, "Offline copy saved (" .. #jobs .. " files).") return end
+        local u, n, lab = jobs[i][1], jobs[i][2], jobs[i][3]
+        progress("Downloading " .. lab .. " (" .. i .. "/" .. #jobs .. ")...")
+        TheSim:QueryServer(u, function(a, b)
+            if not (a and b and #a > 0) then cb(false, "Could not download " .. lab .. ": " .. u) return end
+            progress("Saving " .. lab .. " (" .. #a .. " chars)...")
+            offSave(n, a, function()
+                offLoad(n, function(t, why)
+                    if t ~= a then cb(false, "Check failed for " .. lab .. ": " .. tostring(why or "mismatch")) return end
+                    nextJob(i + 1)
+                end)
+            end)
+        end, "GET")
     end
-    self.OnUpdate = function(_, dt)
-        if dragging and #targets > 0 then
-            local sx, sy = TheInput:GetScreenPosition():Get()
-            local dx, dy = sx - last_mx, sy - last_my
-            if dx ~= 0 or dy ~= 0 then
-                local k = ThePlayer.HUD.controls:GetScale().x
-                local it = targets[sel_idx]
-                local c = ST.cfg[it.id]
-                c.x = c.x + dx / k
-                c.y = c.y + dy / k
-                ApplyWidgetConfig(it)
-                last_mx, last_my = sx, sy
+    nextJob(1)
+end
+
+---------------------------------------------------------------- matching (port of mw-compare)
+local function canon(s)
+    s = s:gsub("%[%[([^%]\"\n]*)%]%]", '"%1"')
+    s = s:gsub("([^%w_%]%)\"'])%((\"[^\"]*\")%)", "%1%2")
+    s = s:gsub("require%s*%(%s*(\"[^\"]*\")%s*%)", "require%1")
+    s = s:gsub("[\128-\255]", function(c) return "\\" .. c:byte() end)
+    return s
+end
+
+local function norm(s, isMacro)
+    s = tostring(s == nil and "" or s)
+    s = s:gsub("^KLEI%s+%d+%s*%*?", "")
+    s = s:gsub("^%s+", ""):gsub("%s+$", "")
+    if isMacro then
+        s = s:sub(2)
+        s = s:gsub("^@[^|]+|", "")
+    end
+    s = s:gsub("SetPosition%s*%(%s*%((.-)%-w%.x%)%s*/%s*k%s*,%s*%((.-)%-w%.y%)%s*/%s*k%s*%)", "SetPosition((X-w.x)/k,(Y-w.y)/k)")
+    s = s:gsub("%s*%-%-M%S*%s*$", "")
+    s = s:gsub("%s*%-%-RUN%s*$", "")
+    s = s:gsub("%s+$", "")
+    return canon(s)
+end
+
+local function prefixLen(a, b)
+    local n, i = math.min(#a, #b), 0
+    while i + 16 <= n and a:sub(i + 1, i + 16) == b:sub(i + 1, i + 16) do i = i + 16 end
+    while i < n and a:byte(i + 1) == b:byte(i + 1) do i = i + 1 end
+    return i
+end
+
+local function suffixLen(a, b, skip)
+    local n, i = math.min(#a, #b) - skip, 0
+    local la, lb = #a, #b
+    while i + 16 <= n and a:sub(la - i - 15, la - i) == b:sub(lb - i - 15, lb - i) do i = i + 16 end
+    while i < n and a:byte(la - i) == b:byte(lb - i) do i = i + 1 end
+    return i
+end
+
+---------------------------------------------------------------- data layer
+local D = { clips = {}, P = {}, byN = {}, fz = {}, macro = {}, off = {}, mo = {}, oo = {}, pm = {}, po = {}, orig = "", bak = false }
+
+-- a part is managed (saved in mw_macro) when it ends with --M and is not a --RUN one-shot
+local function savedLine(p)
+    local t = p and p.text
+    if not t or not t:find("--M", 1, true) or t:find("--RUN", 1, true) then return nil end
+    local tag = t:match("%-%-M:([%w_,]+)%s*$")
+    return (p.mode == "remote" and "R" or "L") .. (tag and ("@" .. tag .. "|") or "") .. t
+end
+
+local function kindOf(p)
+    local k = tostring(p.label or ""):lower():match("^%s*(%a+)")
+    if k == "alternative" or k == "remove" or k == "optional" then return k end
+end
+
+local function build(list)
+    D.clips, D.P, D.byN, D.fz = {}, {}, {}, {}
+    for i, e in ipairs(list) do
+        local c = {
+            i = i,
+            num = tostring(e.number or i),
+            label = tostring(e.label or ""),
+            parts = e.parts or {},
+            pis = {},     -- every saved part of the clip (main, alternatives, optional)
+            slots = {},   -- one slot per saved position; alternatives share the slot of the part before them
+            extras = {},  -- parts shown as their own sub-row
+            skip = {},    -- part numbers the clip's own Run leaves out
+        }
+        local last
+        for k, p in ipairs(c.parts) do
+            local kind = kindOf(p)
+            local l = kind ~= "remove" and savedLine(p) or nil
+            local pi
+            if l then
+                pi = #D.P + 1
+                local n = norm(l, true)
+                D.P[pi] = { c = i, line = l, n = n, part = p }
+                c.pis[#c.pis + 1] = pi
+                D.byN[n] = D.byN[n] or {}
+                table.insert(D.byN[n], pi)
+            end
+            if kind then
+                local x = { kind = kind, k = k, p = p }
+                if kind == "alternative" and pi and last then
+                    table.insert(last.pis, pi)
+                    x.pi, x.slot = pi, last
+                elseif kind == "optional" and pi then
+                    local sl = { pis = { pi }, k = k, opt = true }
+                    c.slots[#c.slots + 1] = sl
+                    x.pi, x.slot = pi, sl
+                end
+                c.extras[#c.extras + 1] = x
+                c.skip[k] = true
+            elseif pi then
+                last = { pis = { pi }, k = k }
+                c.slots[#c.slots + 1] = last
+            else
+                last = nil
             end
         end
-    end
-
-    local sub_hint = root:AddChild(Text(BODYTEXTFONT, 14, "Run button commands first, then Rescan."))
-    sub_hint:SetPosition(0, -125, 0)
-    sub_hint:SetColour(0.75, 0.72, 0.65, 1)
-
-    local r1_y = -H_P / 2 - 22
-    local r2_y = -H_P / 2 - 58
-
-    local reset_btn = MakeGoldButton(root, "Reset", 95, 28, 17, function()
-        ST.cfg = {}
-        EnsureFloatingButton()
-        targets = ScanHUDTargets()
-        for _, it in ipairs(targets) do
-            local W, H = TheSim:GetScreenSize()
-            local k = ThePlayer.HUD.controls:GetScale().x
-            local w = ThePlayer.HUD.controls:GetWorldPosition()
-            if it.id == "hp" then
-                ST.cfg.hp = { x = (W / 2 - w.x) / k, y = (H - w.y) / k - 130, scale = 1.0 }
-            elseif it.id == "rot_l" then
-                ST.cfg.rot_l = { x = (W - 0.2519 * H - w.x) / k, y = (0.0963 * H - w.y) / k, scale = 1.1 }
-            elseif it.id == "rot_r" then
-                ST.cfg.rot_r = { x = (W - 0.1454 * H - w.x) / k, y = (0.0963 * H - w.y) / k, scale = 1.1 }
-            end
-            ApplyWidgetConfig(it)
-        end
-        RefreshUI()
-    end)
-    reset_btn:SetPosition(-135, r1_y, 0)
-
-    local save_btn = MakeGoldButton(root, "Save", 95, 28, 17, function()
-        ApplyAllConfigs()
-        TheFrontEnd:PopScreen(self)
-        rawget(_G, "MW_OpenMenu")()
-    end)
-    save_btn:SetPosition(0, r1_y, 0)
-
-    local close_btn = MakeGoldButton(root, "Close", 95, 28, 17, function()
-        for id, old in pairs(backup_cfg) do
-            ST.cfg[id] = { x = old.x, y = old.y, scale = old.scale }
-        end
-        ApplyAllConfigs()
-        TheFrontEnd:PopScreen(self)
-        rawget(_G, "MW_OpenMenu")()
-    end)
-    close_btn:SetPosition(135, r1_y, 0)
-
-    local rescan_btn = MakeGoldButton(root, "Rescan", 105, 28, 17, function()
-        targets = ScanHUDTargets()
-        for _, it in ipairs(targets) do ApplyWidgetConfig(it) end
-        RefreshUI()
-    end)
-    rescan_btn:SetPosition(70, r2_y, 0)
-
-    local apply_btn = MakeGoldButton(root, "Apply all", 105, 28, 17, function()
-        ApplyAllConfigs()
-    end)
-    apply_btn:SetPosition(0, r2_y - 34, 0)
-
-    RefreshUI()
-end)
-
-local function DisableMacro(id)
-    ST.active[id] = false
-    if id == "hp" and ThePlayer._bhw then
-        ThePlayer._bhw:Hide()
-    elseif id == "rot" then
-        if ThePlayer._rt then ThePlayer._rt:Cancel() ThePlayer._rt = nil end
-        for _, v in ipairs(ThePlayer._rot or {}) do
-            if v and v:IsValid() then v:Kill() end
-        end
-        ThePlayer._rot = {}
+        c.needsHost = clipNeedsHost(c)
+        D.clips[i] = c
     end
 end
 
-local MacroManagerScreen = Class(Screen, function(self)
-    Screen._ctor(self, "MacroManagerScreen")
-
-    local root = self:AddChild(Widget("root"))
-    root:SetHAnchor(ANCHOR_MIDDLE)
-    root:SetVAnchor(ANCHOR_MIDDLE)
-
-    local W_BOX, H_BOX = 820, 460
-
-    local outer = root:AddChild(Image("images/global.xml", "square.tex"))
-    outer:SetSize(W_BOX + 8, H_BOX + 8)
-    outer:SetTint(0.45, 0.34, 0.16, 1)
-
-    local bg = root:AddChild(Image("images/global.xml", "square.tex"))
-    bg:SetSize(W_BOX, H_BOX)
-    bg:SetTint(0.11, 0.09, 0.07, 0.96)
-
-    local title = root:AddChild(Text(TITLEFONT, 28, "My DST Macro Manager"))
-    title:SetHAlign(ANCHOR_LEFT)
-    title:SetPosition(-W_BOX / 2 + 165, H_BOX / 2 - 26, 0)
-    title:SetColour(0.95, 0.88, 0.72, 1)
-
-    local sub = root:AddChild(Text(BODYTEXTFONT, 15, "https://raw.githubusercontent.com/maituananh04032005-hue/DSTconsole/main/"))
-    sub:SetHAlign(ANCHOR_LEFT)
-    sub:SetPosition(-W_BOX / 2 + 235, H_BOX / 2 - 48, 0)
-    sub:SetColour(0.65, 0.58, 0.45, 1)
-
-    local tabs = {
-        { key = "ALL", label = "All", x = -70 },
-        { key = "ON", label = "On", x = -15 },
-        { key = "OFF", label = "Off", x = 40 },
-    }
-    for _, t in ipairs(tabs) do
-        local is_cur = (ST.filter == t.key)
-        local tb = root:AddChild(Widget("tab_" .. t.key))
-        tb:SetPosition(t.x, H_BOX / 2 - 28, 0)
-        local tbg = tb:AddChild(Image("images/global.xml", "square.tex"))
-        tbg:SetSize(46, 24)
-        tbg:SetTint(is_cur and 0.65 or 0.25, is_cur and 0.50 or 0.20, is_cur and 0.25 or 0.14, 1)
-        local tbtn = tb:AddChild(TextButton())
-        tbtn:SetText(t.label)
-        tbtn:SetTextSize(17)
-        tbtn:SetColour(1, 0.9, 0.7, 1)
-        tbtn:SetOnClick(function()
-            ST.filter = t.key
-            ST.page = 1
-            TheFrontEnd:PopScreen(self)
-            rawget(_G, "MW_OpenMenu")()
-        end)
-    end
-
-    local close_top = MakeGoldButton(root, "Close", 92, 32, 20, function()
-        TheFrontEnd:PopScreen(self)
-    end)
-    close_top:SetPosition(W_BOX / 2 - 65, H_BOX / 2 - 28, 0)
-
-    local line_top = root:AddChild(Image("images/global.xml", "square.tex"))
-    line_top:SetSize(W_BOX - 30, 2)
-    line_top:SetPosition(0, H_BOX / 2 - 64, 0)
-    line_top:SetTint(0.45, 0.34, 0.16, 0.8)
-
-    local filtered = {}
-    for _, m in ipairs(MACROS) do
-        local is_on = ST.active[m.id] == true
-        if ST.filter == "ALL" or (ST.filter == "ON" and is_on) or (ST.filter == "OFF" and not is_on) then
-            table.insert(filtered, m)
+local function fuzzy(n, used)
+    if #n < 30 then return nil end
+    local best, bs, bp = nil, 0, 0
+    for pi, p in ipairs(D.P) do
+        if not used[pi] and #p.n >= 30 then
+            local pl = prefixLen(n, p.n)
+            local su = suffixLen(n, p.n, pl)
+            if pl + su > bs then best, bs, bp = pi, pl + su, pl end
         end
     end
+    if not best then return nil end
+    local mn = math.min(#n, #D.P[best].n)
+    if (bp >= 40 and bp >= 0.4 * mn) or (bs >= 60 and bs >= 0.6 * mn) then return best end
+    return nil
+end
 
-    local per_page = 6
-    local max_page = math.max(1, math.ceil(#filtered / per_page))
-    if ST.page > max_page then ST.page = max_page end
-    local start_idx = (ST.page - 1) * per_page + 1
-    local end_idx = math.min(#filtered, start_idx + per_page - 1)
-
-    for idx = start_idx, end_idx do
-        local item = filtered[idx]
-        local row_i = idx - start_idx + 1
-        local y = H_BOX / 2 - 96 - (row_i - 1) * 48
-        local is_on = ST.active[item.id] == true
-
-        local row_bg = root:AddChild(Image("images/global.xml", "square.tex"))
-        row_bg:SetSize(W_BOX - 40, 40)
-        row_bg:SetPosition(0, y, 0)
-        row_bg:SetTint(0.16, 0.14, 0.11, 0.85)
-
-        local name_txt = root:AddChild(Text(BODYTEXTFONT, 21, item.num .. "  " .. item.name))
-        name_txt:SetHAlign(ANCHOR_LEFT)
-        name_txt:SetPosition(-W_BOX / 2 + 230, y, 0)
-        name_txt:SetColour(0.92, 0.88, 0.80, 1)
-
-        local st_txt = root:AddChild(Text(BODYTEXTFONT, 19, is_on and "enabled" or "not installed"))
-        st_txt:SetPosition(95, y, 0)
-        if is_on then
-            st_txt:SetColour(0.35, 0.90, 0.45, 1)
+-- which published part does each saved line belong to? (hit = same text, changed = edited version)
+local function ownerMap(lines)
+    local res, used, rest = {}, {}, {}
+    for i, l in ipairs(lines) do
+        local n = norm(l, true)
+        local lst, pick = D.byN[n], nil
+        if lst then
+            for _, pi in ipairs(lst) do
+                if not used[pi] then pick = pi break end
+            end
+            pick = pick or lst[1]
+        end
+        if pick then
+            res[i] = { pi = pick, kind = "hit", all = lst }
+            used[pick] = true
         else
-            st_txt:SetColour(0.55, 0.55, 0.58, 1)
+            rest[#rest + 1] = { i, n }
         end
+    end
+    for _, u in ipairs(rest) do
+        local pi = D.fz[u[2]]
+        if pi == nil or used[pi] then
+            pi = fuzzy(u[2], used) or false
+            D.fz[u[2]] = pi
+        end
+        if pi then
+            res[u[1]] = { pi = pi, kind = "changed" }
+            used[pi] = true
+        end
+    end
+    return res
+end
 
-        local act_btn = MakeGoldButton(root, is_on and "Disable" or "Install", 94, 30, 18, function()
-            if is_on then
-                DisableMacro(item.id)
+local function reindex()
+    D.mo, D.oo = ownerMap(D.macro), ownerMap(D.off)
+    D.pm, D.po = {}, {}
+    -- a line shared by two clips (same helper text) counts for every clip that has it
+    for _, o in pairs(D.mo) do
+        for _, x in ipairs(o.all or { o.pi }) do D.pm[x] = o.kind end
+    end
+    for _, o in pairs(D.oo) do
+        for _, x in ipairs(o.all or { o.pi }) do D.po[x] = o.kind end
+    end
+end
+
+local function slotState(sl)
+    local on, off, ch = false, false, false
+    for _, pi in ipairs(sl.pis) do
+        if D.pm[pi] then
+            on = true
+            if D.pm[pi] == "changed" then ch = true end
+        elseif D.po[pi] then
+            off = true
+        end
+    end
+    return on, off, ch
+end
+
+-- optional parts never count; an alternative in place of its base counts as that slot
+local function status(c)
+    local n, on, off, ch = 0, 0, 0, 0
+    for _, sl in ipairs(c.slots) do
+        if not sl.opt then
+            n = n + 1
+            local a, b, k = slotState(sl)
+            if a then
+                on = on + 1
+                if k then ch = ch + 1 end
+            elseif b then
+                off = off + 1
+            end
+        end
+    end
+    if n == 0 then return "tool" end
+    if on == n then return "on", ch, on, n end
+    if off == n then return "off", 0, off, n end
+    if on + off == 0 then return "none", 0, 0, n end
+    return "partial", ch, on, n
+end
+
+local function save()
+    if not D.bak then
+        D.bak = true
+        TheSim:SetPersistentString("mw_macro_sv", D.orig or "", false)
+    end
+    TheSim:SetPersistentString("mw_macro", table.concat(D.macro, NL), false)
+    TheSim:SetPersistentString("mw_macro_off", table.concat(D.off, NL), false)
+end
+
+-- keeps clip order: goes after the last saved line that belongs to the same or an earlier clip
+local function insertLine(line, ci)
+    local best = 0
+    for i = 1, #D.macro do
+        local o = D.mo[i]
+        if o and D.P[o.pi].c <= ci then best = i end
+    end
+    table.insert(D.macro, best + 1, line)
+    reindex()
+end
+
+local function takeOwned(list, own, pis, keep)
+    local set, moved, rest = {}, {}, {}
+    for _, pi in ipairs(pis) do set[pi] = true end
+    for i, l in ipairs(list) do
+        local o, hit = own[i], false
+        if o then
+            for _, x in ipairs(o.all or { o.pi }) do
+                if set[x] then hit = true end
+            end
+        end
+        if hit and not (keep and keep(o)) then
+            moved[#moved + 1] = l
+        else
+            rest[#rest + 1] = l
+        end
+    end
+    return moved, rest
+end
+
+local function install(c)
+    local n = 0
+    for _, sl in ipairs(c.slots) do
+        if not sl.opt then
+            local a, b = slotState(sl)
+            if not a and not b then
+                insertLine(D.P[sl.pis[1]].line, c.i)
+                n = n + 1
+            end
+        end
+    end
+    save()
+    return n
+end
+
+local function disablePis(c, pis)
+    -- a shared line stays while another clip that uses it is still enabled
+    local function keep(o)
+        for _, x in ipairs(o.all or { o.pi }) do
+            local oc = D.P[x].c
+            if oc ~= c.i and status(D.clips[oc]) == "on" then return true end
+        end
+    end
+    local moved
+    moved, D.macro = takeOwned(D.macro, D.mo, pis, keep)
+    for _, l in ipairs(moved) do D.off[#D.off + 1] = l end
+    reindex()
+    save()
+    return #moved
+end
+
+local function enablePis(c, pis)
+    local moved
+    moved, D.off = takeOwned(D.off, D.oo, pis)
+    reindex()
+    for _, l in ipairs(moved) do insertLine(l, c.i) end
+    save()
+    return #moved
+end
+
+-- delete every saved copy (enabled and disabled) of the given parts; shared lines stay while another enabled clip uses them
+local function deletePis(c, pis)
+    local function keep(o)
+        for _, x in ipairs(o.all or { o.pi }) do
+            local oc = D.P[x].c
+            if oc ~= c.i and status(D.clips[oc]) == "on" then return true end
+        end
+    end
+    local m1, m2
+    m1, D.macro = takeOwned(D.macro, D.mo, pis, keep)
+    m2, D.off = takeOwned(D.off, D.oo, pis, keep)
+    reindex()
+    save()
+    return #m1 + #m2
+end
+
+-- slots that are neither enabled nor disabled; "placer" = every one of them is a button part the placer rewrites
+local function missingInfo(c)
+    local n, allp = 0, true
+    for _, sl in ipairs(c.slots) do
+        if not sl.opt then
+            local a, b = slotState(sl)
+            if not a and not b then
+                n = n + 1
+                local p = D.P[sl.pis[1]].part
+                if not (p and p.placer == true) then allp = false end
+            end
+        end
+    end
+    return n, n > 0 and allp
+end
+
+local function installPart(c, pi)
+    insertLine(D.P[pi].line, c.i)
+    save()
+end
+
+-- make `pi` the saved member of its slot: the other members are replaced in place
+local function useMember(c, sl, pi)
+    if D.pm[pi] then return false end
+    if D.po[pi] then
+        local _, rest = takeOwned(D.off, D.oo, { pi })
+        D.off = rest
+        reindex()
+    end
+    local others = {}
+    for _, m in ipairs(sl.pis) do
+        if m ~= pi then others[m] = true end
+    end
+    local function strip(list, own)
+        local keep, pos = {}, nil
+        for i, l in ipairs(list) do
+            local o = own[i]
+            local replace = false
+            if o then
+                for _, x in ipairs(o.all or { o.pi }) do
+                    if others[x] then replace = true break end
+                end
+            end
+            if replace then
+                pos = pos or (#keep + 1)
             else
-                ST.active[item.id] = true
-                MW_L(_G.MW_TB .. item.file)
+                keep[#keep + 1] = l
             end
-            TheFrontEnd:PopScreen(self)
-            rawget(_G, "MW_OpenMenu")()
-        end)
-        act_btn:SetPosition(215, y, 0)
+        end
+        return keep, pos
+    end
+    local mk, mpos = strip(D.macro, D.mo)
+    local ok, opos = strip(D.off, D.oo)
+    D.macro, D.off = mk, ok
+    local line = D.P[pi].line
+    if mpos then
+        table.insert(D.macro, mpos, line)
+        reindex()
+    elseif opos then
+        table.insert(D.off, opos, line)
+        reindex()
+    else
+        reindex()
+        insertLine(line, c.i)
+    end
+    save()
+    return true
+end
 
-        local run_btn = MakeGoldButton(root, "Run", 62, 30, 18, function()
-            ST.active[item.id] = true
-            MW_L(_G.MW_TB .. item.file)
-            TheFrontEnd:PopScreen(self)
-        end)
-        run_btn:SetPosition(300, y, 0)
+local function execPart(p, n)
+    local player = rawget(_G, "ThePlayer") or (rawget(_G, "ConsoleCommandPlayer") and ConsoleCommandPlayer())
+    local me = "," .. tostring(player and player.prefab) .. ","
+    local t = p.text
+    local tag = t and t:match("%-%-M:([%w_,]+)%s*$")
+    if not t or (tag and not ("," .. tag .. ","):find(me, 1, true)) then return 0 end
+    local ok, e = pcall(function()
+        if p.mode == "remote" then
+            local x, _, z = TheSim:ProjectScreenPos(TheSim:GetPosition())
+            TheNet:SendRemoteExecute(t, x, z)
+        else
+            ExecuteConsoleCommand(t)
+        end
+    end)
+    if not ok then say("part " .. tostring(n) .. ": " .. tostring(e)) end
+    return 1
+end
 
-        local del_btn = MakeGoldButton(root, "Del", 54, 30, 18, function()
-            DisableMacro(item.id)
-            if item.id == "hp" and ThePlayer._bhw then
-                ThePlayer._bhw:Kill()
-                ThePlayer._bhw = nil
+-- the clip's own Run: its main parts in order, an active alternative standing in for its base,
+-- never the Remove / Optional / not-active Alternative parts
+local function run(c)
+    local slotAt = {}
+    for _, sl in ipairs(c.slots) do
+        if not sl.opt then slotAt[sl.k] = sl end
+    end
+    local n = 0
+    for k, p in ipairs(c.parts) do
+        if not c.skip[k] then
+            local use = p
+            local sl = slotAt[k]
+            if sl then
+                for _, pi in ipairs(sl.pis) do
+                    if D.pm[pi] then use = D.P[pi].part break end
+                end
             end
-            TheFrontEnd:PopScreen(self)
-            rawget(_G, "MW_OpenMenu")()
-        end, not is_on)
-        del_btn:SetPosition(365, y, 0)
+            n = n + execPart(use, k)
+        end
+    end
+    return n
+end
+
+---------------------------------------------------------------- screen
+local PER = 6
+local ROWH = 64
+local Y0 = 130
+local FILT = { "all", "on", "off", "none", "partial", "tool" }
+local FNAME = { all = "All", on = "Enabled", off = "Disabled", none = "Not installed", partial = "Partial", tool = "Tools" }
+local COL = {
+    on = { .35, 1, .45, 1 },
+    off = { 1, .7, .3, 1 },
+    partial = { 1, .9, .3, 1 },
+    none = { .72, .75, .8, 1 },
+    tool = { .5, .82, 1, 1 },
+}
+local MAIN = { on = "Disable", off = "Enable", none = "Install" }
+-- Internal runner/save/restore helpers are invoked through dedicated controls, not listed as clips.
+local HIDDEN = { }
+-- Clips whose "number" appears here are pushed to the bottom of every filter (in order).
+local DEPRIORITIZE = {
+    ["0"] = true
+}
+
+local function mkText(parent, x, y, size, str, w, left, col, font)
+    local t = parent:AddChild(Text(font or CHATFONT, size, ""))
+    t:SetPosition(x, y)
+    if w then
+        pc(function() t:SetRegionSize(w, size + 16) end)
+        if left then pc(function() t:SetHAlign(ANCHOR_LEFT) end) end
+    end
+    if col then
+        pc(function() t:SetColour(col[1], col[2], col[3], col[4] or 1) end)
+    end
+    t:SetString(str)
+    return t
+end
+
+-- Prefer official StandardButton (gold DST look). Fallback = warm parchment square.
+local function mkBtn(parent, x, y, w, h, str, fn, tint)
+    local b, t
+    if TEMPLATES and TEMPLATES.StandardButton then
+        b = parent:AddChild(TEMPLATES.StandardButton(fn, str, {w, h}))
+        b:SetPosition(x, y)
+        return b, b.text
+    end
+    b = parent:AddChild(ImageButton("images/global.xml", "square.tex", "square.tex", "square.tex"))
+    b:SetPosition(x, y)
+    if b.image then
+        b.image:ScaleToSize(w, h)
+        local r, g, bl, a = .42, .32, .18, 1
+        if tint then r, g, bl, a = tint[1], tint[2], tint[3], tint[4] or 1 end
+        b.image:SetTint(r, g, bl, a)
+    end
+    t = b:AddChild(Text(CHATFONT, 22, ""))
+    t:SetString(str)
+    pc(function() t:SetColour(UICOLOURS.GOLD_SELECTED[1], UICOLOURS.GOLD_SELECTED[2], UICOLOURS.GOLD_SELECTED[3], 1) end)
+    b:SetOnClick(fn)
+    return b, t
+end
+
+local function mkBox(parent, x, y, w, h, r, g, b, a)
+    local i = parent:AddChild(Image("images/global.xml", "square.tex"))
+    i:SetPosition(x, y)
+    i:ScaleToSize(w, h)
+    i:SetTint(r, g, b, a)
+    return i
+end
+
+local CS = Class(Screen, function(self)
+    Screen._ctor(self, "MWTestCmdScreen")
+    self.fi, self.top, self.rw = 1, 1, {}
+    rawset(_G, "MW_CSS_INSTANCE", self)
+
+    -- dim the world behind (lower MW_CSA to see more of the game)
+    local fullbg = self:AddChild(Image("images/global.xml", "square.tex"))
+    fullbg:SetVAnchor(ANCHOR_MIDDLE)
+    fullbg:SetHAnchor(ANCHOR_MIDDLE)
+    fullbg:ScaleToSize(4500, 2600)
+    fullbg:SetTint(.03, .04, .06, DIM)
+
+    -- Everything below is laid out on a 1280x720 canvas that the game scales to the screen
+    -- (SCALEMODE_PROPORTIONAL), so it follows the resolution; only the aspect ratio can letterbox it.
+    local r = self:AddChild(Widget("root"))
+    self.root = r
+    r:SetVAnchor(ANCHOR_MIDDLE)
+    r:SetHAnchor(ANCHOR_MIDDLE)
+    r:SetScaleMode(SCALEMODE_PROPORTIONAL)
+
+    -- Framed panel built from layers so it can be any width (CurlyWindow clamps & scales 0.7).
+    -- Outer rim (gold-brown) + inner fill + top bar. Dim overlay above is unchanged.
+    local PW, PH = 1240, 600          -- full panel size
+    local PX, PY = 0, -40            -- center position
+    mkBox(r, PX, PY, PW + 16, PH + 16, .55, .42, .22, 1)   -- outer gold rim
+    mkBox(r, PX, PY, PW + 8,  PH + 8,  .28, .20, .12, 1)   -- mid border
+    mkBox(r, PX, PY, PW,     PH,      .14, .10, .07, .97) -- main fill
+    mkBox(r, PX, PY + PH/2 - 36, PW - 8, 64, .22, .16, .10, 1) -- top bar
+
+    -- Title inside the top bar (left). Filters + actions share the same bar.
+    mkText(r, -400, 232, 24, "starvedSteve's Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
+mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFONT)
+
+    -- Individual filter chips
+    self.filtBtns = {}
+    local filtLayout = {
+        { "all", "All" }, { "on", "On" }, { "off", "Off" },
+        { "none", "None" }, { "partial", "Part" }, { "tool", "Tools" },
+    }
+    local fW, fH, fGap = 72, 34, 4
+    local fTotal = #filtLayout * fW + (#filtLayout - 1) * fGap
+    local fX0 = 40 - fTotal / 2
+    for i, pair in ipairs(filtLayout) do
+        local key, lab = pair[1], pair[2]
+        local fi = i
+        local bx = fX0 + (i - 1) * (fW + fGap)
+        local b, bt = mkBtn(r, bx, 222, fW, fH, lab, function()
+            self.fi = fi
+            self.top = 1
+            self:Refresh()
+        end, { .32, .24, .14, 1 })
+        self.filtBtns[i] = { btn = b, text = bt, key = key }
+        if b.SetFocusScale then b:SetFocusScale(1, 1, 1) end
+        b.OnGainFocus = function() end
+        b.OnLoseFocus = function() end
+        b:SetScale(1)
     end
 
-    local line_bot = root:AddChild(Image("images/global.xml", "square.tex"))
-    line_bot:SetSize(W_BOX - 30, 2)
-    line_bot:SetPosition(0, -H_BOX / 2 + 68, 0)
-    line_bot:SetTint(0.45, 0.34, 0.16, 0.8)
+    mkBtn(r, 390, 222, 120, 44, "Run Macro", function()
+        self:RunRunner()
+    end, { .25, .38, .22, 1 })
 
-    local bot_y = -H_BOX / 2 + 40
+    mkBtn(r, 520, 222, 110, 44, "Close", function()
+        TheFrontEnd:PopScreen()
+    end, { .45, .22, .20, 1 })
 
-    local up_btn = MakeGoldButton(root, "Up", 90, 32, 19, function()
-        if ST.page > 1 then
-            ST.page = ST.page - 1
-            TheFrontEnd:PopScreen(self)
-            rawget(_G, "MW_OpenMenu")()
-        end
-    end, ST.page <= 1)
-    up_btn:SetPosition(-135, bot_y, 0)
+    -- scrollbar inside the right rim; Del stays left of it with a gap
+    local th = ROWH * PER - 6
+    local ty = (Y0 + (Y0 - (PER - 1) * ROWH)) / 2
+    self.track = mkBox(r, 600, ty, 10, th, .30, .24, .16, 1)
+    self.thumb = mkBox(r, 600, ty, 10, 60, .70, .58, .35, 1)
 
-    local page_lbl = root:AddChild(Text(BODYTEXTFONT, 19, (#filtered == 0 and "0-0 of 0" or (start_idx .. "-" .. end_idx .. " of " .. #filtered))))
-    page_lbl:SetPosition(0, bot_y, 0)
-    page_lbl:SetColour(0.85, 0.80, 0.70, 1)
-
-    local down_btn = MakeGoldButton(root, "Down", 90, 32, 19, function()
-        if ST.page < max_page then
-            ST.page = ST.page + 1
-            TheFrontEnd:PopScreen(self)
-            rawget(_G, "MW_OpenMenu")()
-        end
-    end, ST.page >= max_page)
-    down_btn:SetPosition(135, bot_y, 0)
-
-    local placer_btn = MakeGoldButton(root, "Button Placer", 145, 32, 19, function()
-        TheFrontEnd:PopScreen(self)
-        TheFrontEnd:PushScreen(ButtonPlacerScreen())
+    mkBtn(r, -170, -268, 140, 46, "Up", function() self:Scroll(-PER + 1) end)
+    mkBtn(r, 170, -268, 140, 46, "Down", function() self:Scroll(PER - 1) end)
+    mkBtn(r, 430, -268, 120, 46, "Button Placer", function() self:OpenMover() end, { .20, .34, .42, 1 })
+    mkBtn(r, -530, -268, 130, 46, "Save Offline", function() self:SaveOffline() end, { .25, .30, .42, 1 })
+    local _, mtxt = mkBtn(r, -385, -268, 130, 46, "...", function() self:ToggleMode() end, { .25, .30, .42, 1 })
+    self.modeText = mtxt
+    getP("mw_off_mode", function(m)
+        self.localFirst = m ~= nil and m:sub(1, 1) == "1"
+        self:ShowMode()
     end)
-    placer_btn:SetPosition(W_BOX / 2 - 95, bot_y, 0)
+    self.pgt = mkText(r, 0, -268, 22, "", 300, nil, { .9, .92, .96, 1 })
+    self.msg = mkText(r, 0, -318, 21, "Drag the list or scrollbar, use the wheel, or Up/Down.", 1180, nil, { 1, .88, .55, 1 })
 
-    local hint = root:AddChild(Text(BODYTEXTFONT, 15, "Bat macro truoc (Install/Run), sau do bam Button Placer de chinh vi tri & kich thuoc."))
-    hint:SetPosition(0, -H_BOX / 2 + 14, 0)
-    hint:SetColour(0.65, 0.60, 0.50, 1)
+    -- Touch scrolling. Touch coordinates are pixels, origin bottom-left (finger up = larger y).
+    -- The 1280x720 canvas is scaled by min(W/1280, H/720) and centred, so that is where the bar really is.
+    local S, dragging = {}, {}
+    local W, H = TheSim:GetScreenSize()
+    W, H = W or 1280, H or 720
+    local scale = math.min(W / 1280, H / 720)
+    local rowpx = math.max(1, ROWH * scale)
+    local trackH = ROWH * PER - 6
+    local trackY = (Y0 + (Y0 - (PER - 1) * ROWH)) / 2
+    local trackX = W / 2 + 600 * scale
+    local yTop = H / 2 + (trackY + trackH / 2) * scale
+    local yBot = H / 2 + (trackY - trackH / 2) * scale
+    local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+    local function onTrack(x, y)
+        return math.abs(x - trackX) <= 45 * scale and y >= yBot - 20 * scale and y <= yTop + 20 * scale
+    end
+    local function setTop(v)
+        local maxTop = math.max(1, #self:List() - PER + 1)
+        v = clamp(math.floor(v + .5), 1, maxTop)
+        if v ~= self.top then
+            self.top = v
+            self:Refresh()
+        end
+    end
+    local function dragThumb(y)
+        local maxTop = math.max(1, #self:List() - PER + 1)
+        local frac = clamp((yTop - y) / math.max(1, yTop - yBot), 0, 1)
+        setTop(1 + frac * (maxTop - 1))
+    end
+    local hasMove = type(TheInput.AddTouchMoveHandler) == "function"
+    self.th = {
+        TheInput:AddTouchStartHandler(function(i, x, y)
+            S[i] = { x = x, y = y, top = self.top }
+            if onTrack(x, y) then
+                dragging[i] = true
+                dragThumb(y)
+            end
+        end),
+    }
+    if hasMove then
+        self.th[#self.th + 1] = TheInput:AddTouchMoveHandler(function(i, x, y)
+            local s = S[i]
+            if not s then return end
+            if dragging[i] then
+                dragThumb(y)
+            elseif math.abs(y - s.y) > math.abs(x - s.x) then
+                setTop(s.top + (y - s.y) / rowpx) -- finger up = later rows
+            end
+        end)
+    end
+    self.th[#self.th + 1] = TheInput:AddTouchEndHandler(function(i, x, y)
+        local s = S[i]
+        if s and not dragging[i] and not hasMove then
+            local dy = y - s.y -- no move events on this build: scroll when the finger lifts
+            if math.abs(dy) >= rowpx * .6 and math.abs(dy) > math.abs(x - s.x) then
+                setTop(s.top + dy / rowpx)
+            end
+        end
+        S[i], dragging[i] = nil, nil
+    end)
+
+    self:Refresh()
 end)
 
-rawset(_G, "MW_OpenMenu", function()
-    TheFrontEnd:PushScreen(MacroManagerScreen())
-end)
+function CS:Reload()
+    self:Msg("Reloading command list...")
+    getText(JSON_URL, "json", function(a, src)
+        if not a then
+            self:Msg("Reload failed: " .. tostring(src))
+            return
+        end
+        local ok, j = pcall(function() return require("json").decode(a) end)
+        if not ok or type(j) ~= "table" then
+            self:Msg("Reload failed: " .. tostring(j))
+            return
+        end
+        build(j)
+        reindex()
+        self.top = 1
+        self:Refresh()
+        self:Msg("Command list reloaded (" .. src .. ").")
+    end)
+end
 
-EnsureFloatingButton()
-rawget(_G, "MW_OpenMenu")()
+function CS:ShowMode()
+    pc(function() self.modeText:SetString(self.localFirst and "Local first" or "Online first") end)
+end
+
+function CS:ToggleMode()
+    self.localFirst = not self.localFirst
+    self:ShowMode()
+    setP("mw_off_mode", self.localFirst and "1" or "0", function()
+        if self.localFirst then
+            local q = queueOpener()
+            self:Msg("Offline copy is used first. " .. (q and "Console: open it, press up, run (local)." or "Could not add it to the console history; use MW_open_offline.txt."))
+        else
+            self:Msg("Network is tried first (falls back to the offline copy).")
+        end
+    end)
+end
+
+function CS:SaveOffline()
+    if self.savingOff then return end
+    self.savingOff = true
+    saveAllOffline(function(m) self:Msg(m) end, function(ok, m)
+        self.savingOff = false
+        if ok and queueOpener() then m = m .. " Opener is in the console history (up-arrow, local)." end
+        self:Msg(m)
+    end)
+end
+
+function CS:OpenMover()
+    if rawget(_G, "MW_BP_OPENING") then return end
+    rawset(_G, "MW_BP_OPENING", true)
+    self:Msg("Loading button placer...")
+    local url = TEST_BASE:gsub("/+$", "") .. "/btnplacer.lua"
+    getText(url, "bp", function(body, src)
+        rawset(_G, "MW_BP_OPENING", false)
+        if not body then
+            self:Msg("Button placer failed to load: " .. tostring(src))
+            return
+        end
+        local loader = rawget(_G, "loadstring")
+        if type(loader) ~= "function" then
+            self:Msg("Button placer: loadstring is unavailable.")
+            return
+        end
+        local chunk, err = loader(body)
+        if not chunk then
+            self:Msg("Button placer compile error: " .. tostring(err))
+            return
+        end
+        local hidden = {}
+        local function hideOne(s)
+            if not s or s == self then return end
+            local n = tostring(s.name or "")
+            if n:find("Console") or n:find("console") then
+                pc(function() s:Hide() end)
+                hidden[#hidden + 1] = s
+            end
+        end
+        local fe = TheFrontEnd
+        if fe then
+            hideOne(fe:GetActiveScreen())
+            local stack = fe.screenstack
+            if type(stack) == "table" then
+                for i = #stack, 1, -1 do
+                    hideOne(stack[i])
+                end
+            end
+        end
+        rawset(_G, "MW_BP_HIDDEN_SCREENS", hidden)
+        rawset(_G, "MW_BP_RETURN_SCREEN", self)
+        self:Hide()
+        local ran, runerr = pcall(chunk)
+        if not ran then
+            rawset(_G, "MW_BP_RETURN_SCREEN", nil)
+            for _, s in ipairs(hidden) do pc(function() s:Show() end) end
+            rawset(_G, "MW_BP_HIDDEN_SCREENS", nil)
+            self:Show()
+            self:Msg("Button placer error: " .. tostring(runerr))
+        end
+    end)
+end
+
+function CS:RunRunner()
+ for _, c in ipairs(D.clips or {}) do
+ if c.num == "0" and c.parts then
+ local p
+ for _, part in ipairs(c.parts) do
+ if part.id == "part-1" then
+ p = part
+ break
+ end
+ end
+ p = p or c.parts[2]
+ if p and p.text then
+ self:Msg("Running 0.2 macro runner...")
+ execPart(p, p.id or "part-1")
+ return
+ end
+ end
+ end
+ self:Msg("Runner 0.2 was not found in the loaded command list.")
+end
+
+function CS:Msg(m)
+    self.msg:SetString(tostring(m or ""))
+end
+
+function CS:List()
+    local f = FILT[self.fi]
+    local normal, deprio = {}, {}
+    for _, c in ipairs(D.clips) do
+        local s, ch, a, b = status(c)
+        if not HIDDEN[c.num] and (f == "all" or s == f) then
+            local bucket = DEPRIORITIZE[c.num] and deprio or normal
+            bucket[#bucket + 1] = { t = "c", c = c, s = s, ch = ch, a = a, b = b }
+            for _, x in ipairs(c.extras) do
+                bucket[#bucket + 1] = { t = "x", c = c, x = x }
+            end
+        end
+    end
+    for _, item in ipairs(deprio) do
+        normal[#normal + 1] = item
+    end
+    return normal
+end
+
+function CS:Scroll(n)
+    self.top = self.top + n
+    self:Refresh()
+end
+
+function CS:Refresh()
+    for _, w in ipairs(self.rw) do
+        pc(function() w:Kill() end)
+    end
+    self.rw = {}
+
+    local L = self:List()
+    local maxtop = math.max(1, #L - PER + 1)
+    if self.top > maxtop then self.top = maxtop end
+    if self.top < 1 then self.top = 1 end
+
+    for i = 1, PER do
+        local e = L[self.top + i - 1]
+        if e then
+            if e.t == "c" then self:Row(i, e) else self:XRow(i, e) end
+        end
+    end
+
+    local last = math.min(#L, self.top + PER - 1)
+    self.pgt:SetString((#L == 0 and "0" or (self.top .. "-" .. last)) .. " of " .. #L)
+    if self.filtBtns then
+        for i, fb in ipairs(self.filtBtns) do
+            local on = (i == self.fi)
+            if fb.btn and fb.btn.image then
+                pc(function()
+                    fb.btn.image:SetTint(on and .48 or .32, on and .36 or .24, on and .18 or .14, 1)
+                end)
+            end
+            if fb.text then
+                pc(function()
+                    fb.text:SetColour(on and 1 or .82, on and .92 or .72, on and .55 or .45, 1)
+                end)
+            end
+        end
+    end
+
+    local th = ROWH * PER - 6
+    local ty = (Y0 + (Y0 - (PER - 1) * ROWH)) / 2
+    local h = math.max(30, th * math.min(1, PER / math.max(1, #L)))
+    local frac = maxtop > 1 and (self.top - 1) / (maxtop - 1) or 0
+    pc(function() self.thumb:ScaleToSize(10, h) end)
+    pc(function() self.thumb:SetPosition(600, ty + th / 2 - h / 2 - frac * (th - h)) end)
+end
+
+-- shared columns: label | status | main | Run | Del
+-- Scrollbar at x=600; Del at 510 leaves a clear gap.
+local function rowButtons(self, y, mainLabel, mainFn, runFn, delFn)
+    local rw = self.rw
+    local b1 = mkBtn(self.root, 310, y, 140, 48, mainLabel or "-", mainFn)
+    if not mainLabel then
+        pc(function() b1:Disable() end)
+        if b1.image then b1.image:SetTint(.55, .55, .55, 1) end
+    end
+    rw[#rw + 1] = b1
+    local b2, t2
+    b2, t2 = mkBtn(self.root, 425, y, 86, 48, "Run", function() runFn(t2) end, { .25, .38, .22, 1 })
+    rw[#rw + 1] = b2
+    local b3, t3
+    b3, t3 = mkBtn(self.root, 510, y, 70, 48, "Del", function() if delFn then delFn(t3) end end, { .45, .22, .20, 1 })
+    if not delFn then
+        pc(function() b3:Disable() end)
+        if b3.image then b3.image:SetTint(.55, .55, .55, 1) end
+    end
+    rw[#rw + 1] = b3
+end
+
+local function TitleCase(s)
+    s = tostring(s):lower()
+    return (s:gsub("(%a)([%w']*)", function(a, rest) return a:upper()..rest end))
+end
+
+function CS:Row(i, e)
+    local c, s, ch, a, b = e.c, e.s, e.ch, e.a, e.b
+    local y = Y0 - (i - 1) * ROWH
+    local r, rw = self.root, self.rw
+
+    rw[#rw + 1] = mkBox(r, -10, y, 1180, 58, .20, .15, .10, .92)
+    local title = withHostTag(c.num .. " " .. TitleCase(c.label), c.needsHost)
+    rw[#rw + 1] = mkText(r, -290, y, 25, title, 600, true, { .96, .92, .82, 1 }, CHATFONT)
+
+    local miss, allp = 0, false
+    if s == "partial" then miss, allp = missingInfo(c) end
+    local lab = s == "on" and (ch > 0 and "enabled (edited)" or "enabled")
+        or s == "off" and "disabled"
+        or s == "none" and "not installed"
+        or s == "partial" and (miss > 0 and (allp and "moved by btn placer" or ("missing " .. miss)) or ("partial " .. a .. "/" .. b))
+        or "tool"
+    rw[#rw + 1] = mkText(r, 125, y, #lab > 16 and 17 or 21, lab, 180, nil, COL[s] or { .8, .8, .8, 1 }, CHATFONT)
+
+    local main = MAIN[s]
+    if s == "partial" then
+        local anyoff = false
+        for _, pi in ipairs(c.pis) do
+            if D.po[pi] then anyoff = true end
+        end
+        main = (a > 0 and not anyoff and not allp) and "Add missing" or nil
+    end
+    local canDel = s == "on" or s == "off" or s == "partial"
+    rowButtons(self, y, main, function() self:Do(c) end, function(t) self:Run(c, t) end,
+        canDel and function(t) self:Del(c, nil, t) end or nil)
+end
+
+-- sub-row for an Alternative / Remove / Optional part
+function CS:XRow(i, e)
+    local c, x = e.c, e.x
+    local y = Y0 - (i - 1) * ROWH
+    local r, rw = self.root, self.rw
+    local on, off = false, false
+    if x.pi then
+        on = D.pm[x.pi] and true or false
+        off = (not on) and D.po[x.pi] and true or false
+    end
+
+    rw[#rw + 1] = mkBox(r, -10, y, 1180, 58, .16, .12, .08, .92)
+    local xtitle = withHostTag("> " .. tostring(x.p.label or x.kind), partNeedsHost(x.p))
+    rw[#rw + 1] = mkText(r, -260, y, 20, xtitle, 540, true, { .88, .82, .70, 1 }, CHATFONT)
+
+    local lab, col, main
+    if x.kind == "alternative" and x.pi then
+        if on then lab, col, main = "active", COL.on, "Use base"
+        elseif off then lab, col, main = "disabled", COL.off, "Use"
+        else lab, col, main = "alternative", COL.none, "Use" end
+    elseif x.kind == "optional" and x.pi then
+        if on then lab, col, main = "optional: on", COL.on, "Disable"
+        elseif off then lab, col, main = "optional: off", COL.off, "Enable"
+        else lab, col, main = "optional", COL.none, "Install" end
+    else
+        lab, col, main = "one-shot", COL.tool, nil
+    end
+    rw[#rw + 1] = mkText(r, 125, y, 21, lab, 180, nil, col, CHATFONT)
+    rowButtons(self, y, main, function() self:DoX(c, x) end, function(t) self:RunX(c, x, t) end,
+        (x.pi and (on or off)) and function(t) self:Del(c, x, t) end or nil)
+end
+
+function CS:Do(c)
+    local s = status(c)
+    if s == "none" or s == "partial" then
+        self:Msg("Added " .. install(c) .. " line(s). Tap Run to apply now.")
+    elseif s == "on" then
+        self:Msg("Disabled " .. disablePis(c, c.pis) .. " line(s). Running code stays active until restart.")
+    elseif s == "off" then
+        self:Msg("Enabled " .. enablePis(c, c.pis) .. " line(s). Tap Run to apply now.")
+    end
+    self:Refresh()
+end
+
+function CS:DoX(c, x)
+    if x.kind == "alternative" and x.pi then
+        if D.pm[x.pi] then
+            useMember(c, x.slot, x.slot.pis[1])
+            self:Msg("Back to the first option. Tap Run to apply now.")
+        elseif useMember(c, x.slot, x.pi) then
+            self:Msg("Now using: " .. tostring(x.p.label):sub(1, 50) .. ". Tap Run to apply now.")
+        end
+    elseif x.kind == "optional" and x.pi then
+        if D.pm[x.pi] then
+            self:Msg("Disabled " .. disablePis(c, { x.pi }) .. " line(s).")
+        elseif D.po[x.pi] then
+            self:Msg("Enabled " .. enablePis(c, { x.pi }) .. " line(s). Tap Run to apply now.")
+        else
+            installPart(c, x.pi)
+            self:Msg("Added the optional part. Tap Run to apply now.")
+        end
+    end
+    self:Refresh()
+end
+
+function CS:Run(c, t)
+    if status(c) == "tool" and self.armed ~= c then
+        self.armed = c
+        if t then pc(function() t:SetString("Sure?") end) end
+        self.inst:DoTaskInTime(3, function()
+            if self.armed == c then
+                self.armed = nil
+                if t then pc(function() t:SetString("Run") end) end
+            end
+        end)
+        return
+    end
+    self.armed = nil
+    self:Msg("Ran " .. run(c) .. " part(s) of " .. c.num)
+    if t then pc(function() t:SetString("Run") end) end
+end
+
+function CS:Del(c, x, t)
+    local key = x or c
+    if self.darmed ~= key then
+        self.darmed = key
+        if t then pc(function() t:SetString("Sure?") end) end
+        self.inst:DoTaskInTime(3, function()
+            if self.darmed == key then
+                self.darmed = nil
+                if t then pc(function() t:SetString("Del") end) end
+            end
+        end)
+        return
+    end
+    self.darmed = nil
+    local n = deletePis(c, x and { x.pi } or c.pis)
+    self:Msg("Deleted " .. n .. " saved line(s)" .. (x and "" or (" of " .. c.num)) .. ".")
+    self:Refresh()
+end
+
+function CS:RunX(c, x, t)
+    self:Msg("Ran " .. execPart(x.p, x.k) .. " part: " .. tostring(x.p.label):sub(1, 50))
+end
+
+function CS:OnControl(control, down)
+    if CS._base.OnControl(self, control, down) then return true end
+    if not down and control == CONTROL_CANCEL then
+        TheFrontEnd:PopScreen()
+        return true
+    end
+    local sb, sf = rawget(_G, "CONTROL_SCROLLBACK"), rawget(_G, "CONTROL_SCROLLFWD")
+    if down and sb and control == sb then self:Scroll(-1) return true end
+    if down and sf and control == sf then self:Scroll(1) return true end
+end
+
+function CS:OnDestroy()
+    if rawget(_G, "MW_CSS_INSTANCE") == self then
+        rawset(_G, "MW_CSS_INSTANCE", nil)
+        rawset(_G, "MW_CSS_OPENING", false)
+    end
+    for _, h in ipairs(self.th or {}) do
+        pc(function() h:Remove() end)
+    end
+    if CS._base.OnDestroy then CS._base.OnDestroy(self) end
+end
+
+---------------------------------------------------------------- open
+local function open()
+    if rawget(_G, "MW_CSS_OPENING") then return end
+    rawset(_G, "MW_CSS_OPENING", true)
+    TheSim:GetPersistentString("mw_macro", function(ok1, m)
+        TheSim:GetPersistentString("mw_macro_off", function(ok2, o)
+            getText(JSON_URL, "json", function(a, src)
+                if not a then
+                    rawset(_G, "MW_CSS_OPENING", false)
+                    say("test commands: " .. tostring(src), false)
+                    return
+                end
+                local ok, j = pcall(function() return require("json").decode(a) end)
+                if not ok or type(j) ~= "table" then
+                    rawset(_G, "MW_CSS_OPENING", false)
+                    say("test commands json: " .. tostring(j))
+                    return
+                end
+                build(j)
+                D.orig = ok1 and m or ""
+                D.macro, D.off, D.bak = split(ok1 and m), split(ok2 and o), false
+                reindex()
+                local ok3, e = pcall(function() TheFrontEnd:PushScreen(CS()) end)
+                if not ok3 then
+                    rawset(_G, "MW_CSS_OPENING", false)
+                    rawset(_G, "MW_CSS_INSTANCE", nil)
+                    say("test commands screen: " .. tostring(e))
+                end
+            end)
+        end)
+    end)
+end
+
+open()
