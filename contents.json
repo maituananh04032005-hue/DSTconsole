@@ -597,16 +597,16 @@
       },
       {
         "id": "part-hpbar-4",
-        "label": "Sync HP data privately via entity tag",
+        "label": "Sync HP data privately via filtered chat hook",
         "mode": "local",
-        "text": "local P=ThePlayer if P._bht then P._bht:Cancel() end local last_s=([[]]) P._bht=P:DoPeriodicTask(0.1,function() local f=nil local ok,tags=pcall(function() return P:GetDebugString() end) if ok and type(tags)==[[string]] then f=tags:match([[(BHP|[^%s%]]+)]]) end if f and f~=last_s then last_s=f local n,a,b=f:match([[BHP|(.-)|(%d+)|(%d+)]]) if n and BH and BH.up then pcall(BH.up,n:gsub([[_]],[[ ]]),tonumber(a),tonumber(b)) end end end) --M",
+        "text": "local H=ChatHistory H.OrigAdd=H.OrigAdd or H.AddToHistory H.MWH=H.MWH or {} H.AddToHistory=function(s,t,u,n,nm,msg,...) if type(msg)==[[string]] then for _,f in pairs(H.MWH) do local ok,r=pcall(f,t,msg) if ok and r then return end end end return H.OrigAdd(s,t,u,n,nm,msg,...) end H.MWH.bhp=function(t,msg) local n,a,b=msg:match([[BHP:(.-):(%d+):(%d+)]]) if not n then return end if BH and BH.up then pcall(BH.up,n,tonumber(a),tonumber(b)) end return true end --M",
         "placer": false
       },
       {
         "id": "part-hpbar-5",
         "label": "Track combat target HP privately (host required)",
         "mode": "remote",
-        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end local last,last_tar,hide_t=([[]]),nil,0 p._bhp=p:DoPeriodicTask(0.1,function() local target=nil if p.replica and p.replica.combat then target=p.replica.combat:GetTarget() end if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+4.0 end local s=[[BHP|0|0|0]] if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health local nm=(last_tar:GetDisplayName():gsub([[|]],[[ ]]):gsub([[%s+]],[[_]])) s=string.format([[BHP|%s|%d|%d]],nm,math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then if last~=([[]]) then p:RemoveTag(last) end last=s p:AddTag(s) end end) --M",
+        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end if p._bh_hit then p:RemoveEventCallback([[onhitother]],p._bh_hit) end local last,last_tar,hide_t=([[]]),nil,0 p._bh_hit=function(_,d) if d and d.target and d.target:IsValid() and d.target.components.health then last_tar=d.target hide_t=GetTime()+5.0 end end p:ListenForEvent([[onhitother]],p._bh_hit) p._bhp=p:DoPeriodicTask(0.15,function() local target=p.components.combat and p.components.combat.target if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+5.0 end local s=[[BHP:0:0:0]] if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health local nm=last_tar:GetDisplayName():gsub([[:]],[[ ]]) s=string.format([[BHP:%s:%d:%d]],nm,math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s c_announce(s) end end) --M",
         "placer": false
       }
     ]
