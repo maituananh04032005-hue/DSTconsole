@@ -1,5 +1,5 @@
 -- commandscreen.lua : test-server command macro manager for DST mobile (mw_macro)
--- Load with: MW_L("http://192.168.254.143:8080/commandscreen.lua")
+-- Load with: MW_L("https://raw.githubusercontent.com/maituananh04032005-hue/DSTconsole/main/commandscreen.lua")
 -- Matching uses the same cleanup rules as mw-compare, so lines that the game rewrote
 -- ([[x]] -> "x", ("x") -> "x", non-ASCII escapes, trailing --M tags) still count as installed.
 -- Parts whose label starts with Alternative / Remove / Optional get their own sub-row:
@@ -37,7 +37,7 @@ local HEADERFONT = rawget(_G, "HEADERFONT") or UIFONT
 local CHATFONT = rawget(_G, "CHATFONT") or UIFONT
 local BODYTEXTFONT = rawget(_G, "BODYTEXTFONT") or UIFONT
 
-local TEST_BASE = rawget(_G, "MW_TB") or "http://192.168.254.143:8080/"
+local TEST_BASE = rawget(_G, "MW_TB") or "https://raw.githubusercontent.com/maituananh04032005-hue/DSTconsole/main/"
 local JSON_URL = rawget(_G, "MW_TJ") or (TEST_BASE:gsub("/+$", "") .. "/contents.json")
 local DIM = rawget(_G, "MW_CSA") or .18 -- keep the game visible behind the command screen
 local NL = string.char(10)
@@ -711,7 +711,7 @@ local CS = Class(Screen, function(self)
 
     -- Title inside the top bar (left). Filters + actions share the same bar.
     mkText(r, -400, 232, 24, "starvedSteve's Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
-mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFONT)
+    mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFONT)
 
     -- Individual filter chips
     self.filtBtns = {}
@@ -931,24 +931,24 @@ function CS:OpenMover()
 end
 
 function CS:RunRunner()
- for _, c in ipairs(D.clips or {}) do
- if c.num == "0" and c.parts then
- local p
- for _, part in ipairs(c.parts) do
- if part.id == "part-1" then
- p = part
- break
- end
- end
- p = p or c.parts[2]
- if p and p.text then
- self:Msg("Running 0.2 macro runner...")
- execPart(p, p.id or "part-1")
- return
- end
- end
- end
- self:Msg("Runner 0.2 was not found in the loaded command list.")
+    for _, c in ipairs(D.clips or {}) do
+        if c.num == "0" and c.parts then
+            local p
+            for _, part in ipairs(c.parts) do
+                if part.id == "part-1" then
+                    p = part
+                    break
+                end
+            end
+            p = p or c.parts[2]
+            if p and p.text then
+                self:Msg("Running 0.2 macro runner...")
+                execPart(p, p.id or "part-1")
+                return
+            end
+        end
+    end
+    self:Msg("Runner 0.2 was not found in the loaded command list.")
 end
 
 function CS:Msg(m)
