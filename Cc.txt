@@ -8,7 +8,7 @@
         "id": "part-0",
         "label": "Open the macro manager",
         "mode": "local",
-        "text": "_G.MW_TB = [[https://raw.githubusercontent.com/jarlini69420-bit/Read-only-Public-Clipboard-/main/]] function MW_L(u) u = u or [[https://raw.githubusercontent.com/jarlini69420-bit/Read-only-Public-Clipboard-/main/commandscreen.lua]] TheSim:QueryServer(u, function(a,b,c) if b and a then loadstring(a)() else print([[MW_L fetch failed]]) end end) end MW_L()",
+        "text": "_G.MW_TB = [[https://raw.githubusercontent.com/maituananh04032005-hue/Read-only-Public-Clipboard-/main/]] function MW_L(u) u = u or [[https://raw.githubusercontent.com/maituananh04032005-hue/Read-only-Public-Clipboard-/main/commandscreen.lua]] TheSim:QueryServer(u, function(a,b,c) if b and a then loadstring(a)() else print([[MW_L fetch failed]]) end end) end MW_L()",
         "placer": false
       },
       {
@@ -565,55 +565,6 @@
         "id": "part-41",
         "mode": "local",
         "text": "MWF_SEEN={} local O={1,.55,0,1} function MWF_Scan() local p=ThePlayer if not p or not TheWorld.state.issummer then return end local x,_,z=p.Transform:GetWorldPosition() local n,w={},{} for _,e in ipairs(TheSim:FindEntities(x,0,z,90,{[[smolder]]},{[[INLIMBO]],[[burnt]]})) do n[e]=1 if not MWF_SEEN[e] then MWF_SEEN[e]=1 local a,_,b=e.Transform:GetWorldPosition() w[#w+1]={e:GetDisplayName(),math.sqrt((a-x)^2+(b-z)^2)} end end for e in pairs(MWF_SEEN) do if not n[e] then MWF_SEEN[e]=nil end end if #w>0 then table.sort(w,function(a,b) return a[2]<b[2] end) ChatHistory:AddToHistory(ChatTypes.CommandResponse,nil,nil,nil,[[WILDFIRE: ]]..w[1][1]..[[, ]]..math.floor(w[1][2]/4)..[[ tiles away]]..(#w>1 and [[ +]]..(#w-1)..[[ more]] or ([[]])),O,nil,nil,true) end end if rawget(_G,[[MWF_T]]) then MWF_T:Cancel() end MWF_T=TheWorld:DoPeriodicTask(2,function() pcall(MWF_Scan) end) --M",
-        "placer": false
-      }
-    ]
-  },
-  {
-    "id": "group-17",
-    "number": "17",
-    "label": "HP BARS",
-    "parts": [
-      {
-        "id": "part-42",
-        "label": "Capture and filter mob HP announcements",
-        "mode": "local",
-        "text": "local H=ChatHistory H.OrigAdd=H.OrigAdd or H.AddToHistory H.MWH=H.MWH or {} H.AddToHistory=function(s,t,u,n,nm,msg,...) if type(msg)==[[string]] then for _,f in pairs(H.MWH) do local ok,r=pcall(f,t,msg) if ok and r then return end end end return H.OrigAdd(s,t,u,n,nm,msg,...) end --M",
-        "placer": false
-      },
-      {
-        "id": "part-43",
-        "label": "Track HP updates and prepare bar data",
-        "mode": "local",
-        "text": "local P=ThePlayer P._hd=P._hd or {} ChatHistory.MWH=ChatHistory.MWH or {} ChatHistory.MWH.hpb=function(t,msg) if msg:sub(1,4)~=[[HPB|]] then return end local T=GetTime() for i,k,c,m in msg:gmatch([[|(%d+),(%d),(%d+),(%d+)]]) do P._hd[tonumber(i)]={tonumber(k),tonumber(c),tonumber(m),T} end return true end --M",
-        "placer": false
-      },
-      {
-        "id": "part-44",
-        "label": "Create the HP bar display and layout",
-        "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end P._hd=P._hd or {} local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.B={} R.E={} R.q=0 R.K={{.3,.5,1},{.3,1,.3},{.6,.6,.6},{.55,0,0},{1,.1,.1}} R.mk=function(i) local b=R:AddChild(Wd([[b]])) R.B[i]=b b.g=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.g:SetTint(0,0,0,.6) b.g:ScaleToSize(72,9) b.f=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.t=b:AddChild(Tx(TALKINGFONT,35,([[]]))) b.t:SetPosition(0,26) return b end R:MoveToBack() --M",
-        "placer": false
-      },
-      {
-        "id": "part-45",
-        "label": "Update visible HP bars and their positions",
-        "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) R.q=R.q-dt local T=GetTime() if R.q<=0 then R.q=.5 R.E={} local x,_,z=P.Transform:GetWorldPosition() for _,e in ipairs(TheSim:FindEntities(x,0,z,40,{[[_health]]},{[[INLIMBO]]})) do local o,i=pcall(function() return e.Network:GetNetworkID() end) if o and i then R.E[i]=e end end end for i,d in pairs(P._hd) do local e,b=R.E[i],R.B[i] if T-d[4]>8 or d[1]<1 then P._hd[i]=nil if b then b:Kill() R.B[i]=nil end elseif e and e~=P and e:IsValid() then b=b or R.mk(i) local p=d[3]>0 and math.min(d[2]/d[3],1) or 1 local c=R.K[d[1]] b.f:SetTint(c[1],c[2],c[3],1) b.f:ScaleToSize(70*p+.1,7) b.f:SetPosition(-35+35*p,0) b.t:SetString(d[2]..[[/]]..d[3]) local x,y,z=e.Transform:GetWorldPosition() local a,u=TheSim:GetScreenPos(x,y+3,z) b:SetPosition((a-w.x)/k,(u-w.y)/k) b:Show() elseif b then b:Hide() end end end R:StartUpdating() --M",
-        "placer": false
-      },
-      {
-        "id": "part-46",
-        "label": "Send nearby mob HP data to clients",
-        "mode": "remote",
-        "text": "local p=ThePlayer if p._hr then p._hr:Cancel() end local c,n={},0 p._hr=p:DoPeriodicTask(.25,function() n=n+1 local x,_,z=p.Transform:GetWorldPosition() local m,u=([[]]),{} local function A(s) if #m+#s>110 then c_announce([[HPB]]..m) m=([[]]) end m=m..s end for _,e in ipairs(TheSim:FindEntities(x,0,z,30,{[[_health]]},{[[INLIMBO]],[[playerghost]],[[wall]],[[structure]]})) do local h=e.components.health if h and not h:IsDead() and e.prefab:sub(1,4)~=[[boat]] and e.prefab:sub(-6)~=[[eplant]] then local f,b=e.components.follower,e.components.combat local k=e:HasTag([[player]]) and 1 or f and f.leader==p and 2 or b and b.target==p and 5 or e:HasTag([[hostile]]) and 4 or 3 local i=e.Network:GetNetworkID() local v=k..[[,]]..math.ceil(h.currenthealth)..[[,]]..math.ceil(h.maxhealth) u[i]=1 if c[i]~=v or n%20==0 then c[i]=v A([[|]]..i..[[,]]..v) end end end for i in pairs(c) do if not u[i] then c[i]=nil A([[|]]..i..[[,0,0,0]]) end end if m~=([[]]) then c_announce([[HPB]]..m) end end) --M",
-        "placer": false
-      },
-      {
-        "id": "part-47",
-        "label": "Alternative HP data sender for high-HP mobs only",
-        "mode": "remote",
-        "text": "local p=ThePlayer if p._hr then p._hr:Cancel() end local c,n={},0 p._hr=p:DoPeriodicTask(.25,function() n=n+1 local x,_,z=p.Transform:GetWorldPosition() local m,u=([[]]),{} local function A(s) if #m+#s>110 then c_announce([[HPB]]..m) m=([[]]) end m=m..s end for _,e in ipairs(TheSim:FindEntities(x,0,z,30,{[[_health]]},{[[INLIMBO]],[[playerghost]],[[wall]],[[structure]]})) do local h=e.components.health if h and not h:IsDead() and e.prefab:sub(1,4)~=[[boat]] and h.maxhealth>=1400 then local f,b=e.components.follower,e.components.combat local k=e:HasTag([[player]]) and 1 or f and f.leader==p and 2 or b and b.target==p and 5 or e:HasTag([[hostile]]) and 4 or 3 local i=e.Network:GetNetworkID() local v=k..[[,]]..math.ceil(h.currenthealth)..[[,]]..math.ceil(h.maxhealth) u[i]=1 if c[i]~=v or n%20==0 then c[i]=v A([[|]]..i..[[,]]..v) end end end for i in pairs(c) do if not u[i] then c[i]=nil A([[|]]..i..[[,0,0,0]]) end end if m~=([[]]) then c_announce([[HPB]]..m) end end) --M",
         "placer": false
       }
     ]
@@ -1244,7 +1195,7 @@
         "id": "part-49",
         "label": "Prepare the saved macro for browser upload",
         "mode": "local",
-        "text": "function MW_Up() local Z=Networking_SystemMessage TheSim:GetPersistentString([[mw_macro]],function(ok,s) if not ok or not s then Z([[no mw_macro]]) return end local e=s:gsub([[\\]],[[\\\\]]):gsub([[\"]],[[\\\"]]):gsub(string.char(10),[[\\n]]):gsub(string.char(13),[[\\r]]):gsub(string.char(9),[[\\t]]) local b=[[{\"content\":\"]]..e..[[\",\"title\":\"DST macro\",\"language\":\"text\"}]] TheSim:QueryServer([[https://freepastebin.com/api/pastes]],function(r,k,c) if not k or c~=201 then Z([[upload failed ]]..tostring(c)..[[ ]]..tostring(r)) return end local u=r:match([[\"raw_url\"%s*:%s*\"([^\"]+)\"]]) local id=u and u:match([[/raw/([^%s\"]+)]]) if not id then Z([[uploaded but couldn't read ID: ]]..tostring(r)) return end Z([[uploaded ]]..id) if VisitURL then VisitURL([[https://jarlini69420-bit.github.io/Read-only-Public-Clipboard-/mw-compare.html?paste=]]..id,true) end end,[[POST]],b) end) end --M",
+        "text": "function MW_Up() local Z=Networking_SystemMessage TheSim:GetPersistentString([[mw_macro]],function(ok,s) if not ok or not s then Z([[no mw_macro]]) return end local e=s:gsub([[\\]],[[\\\\]]):gsub([[\"]],[[\\\"]]):gsub(string.char(10),[[\\n]]):gsub(string.char(13),[[\\r]]):gsub(string.char(9),[[\\t]]) local b=[[{\"content\":\"]]..e..[[\",\"title\":\"DST macro\",\"language\":\"text\"}]] TheSim:QueryServer([[https://freepastebin.com/api/pastes]],function(r,k,c) if not k or c~=201 then Z([[upload failed ]]..tostring(c)..[[ ]]..tostring(r)) return end local u=r:match([[\"raw_url\"%s*:%s*\"([^\"]+)\"]]) local id=u and u:match([[/raw/([^%s\"]+)]]) if not id then Z([[uploaded but couldn't read ID: ]]..tostring(r)) return end Z([[uploaded ]]..id) if VisitURL then VisitURL([[https://maituananh04032005-hue.github.io/Read-only-Public-Clipboard-/mw-compare.html?paste=]]..id,true) end end,[[POST]],b) end) end --M",
         "placer": false
       },
       {
