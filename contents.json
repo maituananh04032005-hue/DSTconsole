@@ -597,9 +597,16 @@
       },
       {
         "id": "part-45",
-        "label": "Track your target and update the bar locally (no announcements)",
+        "label": "Hide BHP announcements on this screen and feed the bar",
         "mode": "local",
-        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end local last, last_tar, hide_t = \"\", nil, 0 p._bhp=p:DoPeriodicTask(0.1,function() local target=nil if p.replica and p.replica.combat then target=p.replica.combat:GetTarget() end if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar = target hide_t = GetTime() + 4.0 end local s=\"BHP|0|0|0\" if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime() < hide_t then local h=last_tar.components.health s=string.format(\"BHP|%s|%d|%d\",(last_tar:GetDisplayName():gsub(\"|\",\" \")),math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s local n,a,b=s:match(\"BHP|(.-)|(%d+)|(%d+)\") if n then pcall(BH.up,n,tonumber(a),tonumber(b)) end end end) --M",
+        "text": "if not rawget(_G,\"BH_OA\") then rawset(_G,\"BH_OA\",Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==\"string\" then local n,a,b=m:match(\"BHP|(.-)|(%d+)|(%d+)\") if n then pcall(BH.up,n,tonumber(a),tonumber(b)) return end end return rawget(_G,\"BH_OA\")(m,...) end --M",
+        "placer": false
+      },
+      {
+        "id": "part-46",
+        "label": "Track your target and send HP",
+        "mode": "remote",
+        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end local last, last_tar, hide_t = \"\", nil, 0 p._bhp=p:DoPeriodicTask(0.1,function() local target=nil if p.replica and p.replica.combat then target=p.replica.combat:GetTarget() end if target and target:IsValid() and target.components.health and not target.components.health:IsDead() then last_tar = target hide_t = GetTime() + 4.0 end local s=\"BHP|0|0|0\" if last_tar and last_tar:IsValid() and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime() < hide_t then local h=last_tar.components.health s=string.format(\"BHP|%s|%d|%d\",(last_tar:GetDisplayName():gsub(\"|\",\" \")),math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s c_announce(s) end end) --M",
         "placer": false
       }
     ]
