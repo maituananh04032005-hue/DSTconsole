@@ -625,48 +625,48 @@
       }
     ]
   },
-  {
-  "id": "group-17",
-  "number": "17",
-  "label": "HP BARS",
-  "parts": [
     {
-      "id": "part-42",
-      "label": "Capture and filter mob HP announcements",
-      "mode": "local",
-      "text": "local H=ChatHistory H.OrigAdd=H.OrigAdd or H.AddToHistory H.MWH=H.MWH or {} H.AddToHistory=function(s,t,u,n,nm,msg,...) if type(msg)==[[string]] then for _,f in pairs(H.MWH) do local ok,r=pcall(f,t,msg) if ok and r then return end end end return H.OrigAdd(s,t,u,n,nm,msg,...) end --M",
-      "placer": false
-    },
-    {
-      "id": "part-43",
-      "label": "Track HP updates and prepare bar data",
-      "mode": "local",
-      "text": "local P=ThePlayer P._hd=P._hd or {} ChatHistory.MWH=ChatHistory.MWH or {} ChatHistory.MWH.hpb=function(t,msg) if msg:sub(1,4)~=[[HPB|]] then return end local T=GetTime() for i,k,c,m in msg:gmatch([[|(%d+),(%d),(%d+),(%d+)]]) do P._hd[tonumber(i)]={tonumber(k),tonumber(c),tonumber(m),T} end return true end --M",
-      "placer": false
-    },
-    {
-      "id": "part-44",
-      "label": "Create the HP bar display and layout",
-      "mode": "local",
-      "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end P._hd=P._hd or {} local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.K={{.3,.5,1},{.3,1,.3},{.6,.6,.6},{.55,0,0},{1,.1,.1}} R.lastID=nil R.lastTime=0 R.lastData=nil local b=R:AddChild(Wd([[targetbar]])) R.bar=b b:SetScale(1,1,1) b.bg=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.bg:SetTint(0,0,0,.8) b.bg:ScaleToSize(150,20) b.f=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.f:SetTint(1,1,1,1) b.f:ScaleToSize(146,16) b.name=b:AddChild(Tx(TALKINGFONT,18,[[]])) b.name:SetPosition(0,18) b.hp=b:AddChild(Tx(TALKINGFONT,16,[[]])) b.hp:SetPosition(0,-18) R:SetPosition(0,232) b:Hide() --M",
-      "placer": false
-    },
-    {
-      "id": "part-45",
-      "label": "Update target HP bar",
-      "mode": "local",
-      "text": "local P=ThePlayer local R=P.HUD.controls.hpb R.OnUpdate=function(s,dt) local T=GetTime() local target=nil if P.replica and P.replica.combat then target=P.replica.combat:GetTarget() end if target and target~=P and target:IsValid() then local ok,id=pcall(function() return target.Network:GetNetworkID() end) if ok and id then if R.lastID~=id then R.lastID=id R.lastData=nil end local d=P._hd[id] if d and d[1]>0 and d[3]>0 then local ok2,name=pcall(function() return target:GetDisplayName() end) if not ok2 or not name or name==[[]] then name=target.prefab or [[Unknown]] end R.lastData={name=name,hp=d[2],maxhp=d[3],kind=d[1]} R.lastTime=T end end end local d=R.lastData if d and T-R.lastTime<=5 then local b=R.bar local p=math.max(0,math.min(d.hp/d.maxhp,1)) local c=R.K[d.kind] or R.K[3] b.name:SetString(d.name) b.hp:SetString(d.hp..[[ / ]]..d.maxhp) b.f:SetTint(c[1],c[2],c[3],1) b.f:ScaleToSize(math.max(.1,146*p),16) b.f:SetPosition(-73+73*p,0) b:Show() else R.lastData=nil R.lastID=nil R.bar:Hide() end end R:StartUpdating() --M",
-      "placer": false
-    },
-    {
-      "id": "part-46",
-      "label": "Send nearby mob HP data to clients",
-      "mode": "remote",
-      "text": "local p=ThePlayer if p._hr then p._hr:Cancel() end local c,n={},0 p._hr=p:DoPeriodicTask(.25,function() n=n+1 local x,_,z=p.Transform:GetWorldPosition() local m,u=([[]]),{} local function A(s) if #m+#s>110 then c_announce([[HPB]]..m) m=([[]]) end m=m..s end for _,e in ipairs(TheSim:FindEntities(x,0,z,30,{[[_health]]},{[[INLIMBO]],[[playerghost]],[[wall]],[[structure]]})) do local h=e.components.health if h and not h:IsDead() and e.prefab:sub(1,4)~=[[boat]] and e.prefab:sub(-6)~=[[eplant]] then local f,b=e.components.follower,e.components.combat local k=e:HasTag([[player]]) and 1 or f and f.leader==p and 2 or b and b.target==p and 5 or e:HasTag([[hostile]]) and 4 or 3 local i=e.Network:GetNetworkID() local v=k..[[,]]..math.ceil(h.currenthealth)..[[,]]..math.ceil(h.maxhealth) u[i]=1 if c[i]~=v or n%20==0 then c[i]=v A([[|]]..i..[[,]]..v) end end end for i in pairs(c) do if not u[i] then c[i]=nil A([[|]]..i..[[,0,0,0]]) end end if m~=([[]]) then c_announce([[HPB]]..m) end end) --M",
-      "placer": false
-    }
-  ]
-},
+    "id": "group-17",
+    "number": "17",
+    "label": "HP BARS",
+    "parts": [
+      {
+        "id": "part-42",
+        "label": "Create HP bar base and trailing bar",
+        "mode": "local",
+        "text": "local Wd,Im=require([[widgets/widget]]),require([[widgets/image]]) local P=ThePlayer local c=P.HUD.controls if P._bhw then P._bhw:Kill() end local W,H=TheSim:GetScreenSize() local k=c:GetScale().x local w=c:GetWorldPosition() local B=140 local r=c:AddChild(Wd([[bhp]])) r:SetPosition((W/2-w.x)/k,(H-w.y)/k-92,0) local function M(a,b,R,G,Bl) local i=r:AddChild(Im([[images/global.xml]],[[square.tex]])) i:SetSize(a,b) i:SetTint(R,G,Bl,1) return i end M(B+8,16,.55,.42,.22) M(B+4,12,.05,.03,.03) local tg=M(B,8,.95,.8,.15) local fg=M(B,8,.8,.1,.1) r:Hide() P._bhw=r BH={r=r,fg=fg,tg=tg,B=B,o=1,f=1} --M",
+        "placer": false
+      },
+      {
+        "id": "part-43",
+        "label": "Create name, HP number and damage labels",
+        "mode": "local",
+        "text": "local Im,Tx=require([[widgets/image]]),require([[widgets/text]]) local r=BH.r local p=r:AddChild(Im([[images/global.xml]],[[square.tex]])) p:SetSize(84,16) p:SetTint(.55,.42,.22,1) p:SetPosition(0,-17,0) local q=r:AddChild(Im([[images/global.xml]],[[square.tex]])) q:SetSize(80,12) q:SetTint(.05,.03,.03,1) q:SetPosition(0,-17,0) BH.nm=r:AddChild(Tx(NUMBERFONT,20,[[]])) BH.nm:SetPosition(0,17,0) BH.nu=r:AddChild(Tx(NUMBERFONT,15,[[]])) BH.nu:SetPosition(0,-17,0) BH.dm=r:AddChild(Tx(NUMBERFONT,18,[[]])) BH.dm:SetColour(1,.5,.1,1) BH.dm:Hide() --M",
+        "placer": false
+      },
+      {
+        "id": "part-44",
+        "label": "Update HP bar, trailing bar and damage popup",
+        "mode": "local",
+        "text": "BH.up=function(n,a,b) local S=BH if b<=0 or n==[[0]] then S.r:Hide() S.l=nil return end if S.n~=n then S.n=n S.l=nil end local f=math.max(0,math.min(1,a/b)) local B=S.B S.r:Show() S.fg:SetSize(math.max(1,B*f),8) S.fg:SetPosition(-B/2+B*f/2,0,0) if S.l and a<S.l then S.dm:SetString([[ -]]..(S.l-a)) S.dm:SetPosition(-B/2+B*f,22,0) S.dm:Show() S.dm.inst:DoTaskInTime(1,function() S.dm:Hide() end) if S.t then S.t:Cancel() end S.t=S.r.inst:DoTaskInTime(.7,function() S.o=S.f S.tg:SetSize(math.max(1,B*S.o),8) S.tg:SetPosition(-B/2+B*S.o/2,0,0) end) else S.o=f end S.f=f S.l=a local o=math.max(S.o,f) S.tg:SetSize(math.max(1,B*o),8) S.tg:SetPosition(-B/2+B*o/2,0,0) S.nm:SetString(n) S.nu:SetString(a..[[ / ]]..b) end --M",
+        "placer": false
+      },
+      {
+        "id": "part-45",
+        "label": "Hook announcement to update HP bar without chat spam",
+        "mode": "local",
+        "text": "if not rawget(_G,[[BH_OA]]) then rawset(_G,[[BH_OA]],Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==[[string]] then local n,a,b=m:match([[BHP|(.-)|(%d+)|(%d+)]]) if n then pcall(BH.up,n,tonumber(a),tonumber(b)) return end end return rawget(_G,[[BH_OA]])(m,...) end --M",
+        "placer": false
+      },
+      {
+        "id": "part-46",
+        "label": "Send target HP on hit/target for 4 seconds",
+        "mode": "remote",
+        "text": "local p=ThePlayer if p._bhp then p._bhp:Cancel() p._bhp=nil end local last,last_tar,hide_t=[[0]],nil,0 p._bhp=p:DoPeriodicTask(0.1,function() local target=nil if p.replica and p.replica.combat then target=p.replica.combat:GetTarget() end if target and target:IsValid() and target.components and target.components.health and not target.components.health:IsDead() then last_tar=target hide_t=GetTime()+4.0 end local s=[[BHP|0|0|0]] if last_tar and last_tar:IsValid() and last_tar.components and last_tar.components.health and not last_tar.components.health:IsDead() and GetTime()<hide_t then local h=last_tar.components.health s=string.format([[BHP|%s|%d|%d]],(last_tar:GetDisplayName():gsub([[|]],[[ ]])),math.floor(h.currenthealth+.5),math.floor(h.maxhealth+.5)) end if s~=last then last=s c_announce(s) end end) --M",
+        "placer": false
+      }
+    ]
+  },
   {
     "id": "clip-mxbj1v0s-i9x60",
     "number": "18",
