@@ -625,7 +625,7 @@
       }
     ]
   },
-      {
+        {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
@@ -648,14 +648,14 @@
         "id": "part-44",
         "label": "Create compact target HP bar widget",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.g=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.g:SetTint(0,0,0,.6) R.g:ScaleToSize(72,9) R.f=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.6,.6,.6,1) R.nm=R:AddChild(Tx(TALKINGFONT,26,[[]])) R.nm:SetPosition(0,22) R.nu=R:AddChild(Tx(TALKINGFONT,20,[[]])) R.nu:SetPosition(0,-18) R:Hide() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.g=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.g:SetTint(0,0,0,.6) R.g:ScaleToSize(108,9) R.f=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.6,.6,.6,1) R.nm=R:AddChild(Tx(TALKINGFONT,26,[[]])) R.nm:SetPosition(0,22) R.nu=R:AddChild(Tx(TALKINGFONT,20,[[]])) R.nu:SetPosition(0,-18) R:Hide() --M",
         "placer": false
       },
       {
         "id": "part-45",
         "label": "Show target HP bar below battery bar",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:ScaleToSize(70*p+.1,7) R.f:SetPosition(-35+35*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-92) R:Show() end R:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:ScaleToSize(105*p+.1,7) R.f:SetPosition(-52.5+52.5*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-112) R:Show() end R:StartUpdating() --M",
         "placer": false
       },
       {
