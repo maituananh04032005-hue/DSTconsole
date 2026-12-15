@@ -1,4 +1,3 @@
-[
   {
     "id": "clip-0",
     "number": "0",
@@ -19,7 +18,7 @@
         "placer": false
       }
     ]
-  },
+  },,
   {
     "id": "clip-1",
     "number": "1",
@@ -569,7 +568,7 @@
       }
     ]
   },
-    {
+      {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
@@ -1237,7 +1236,7 @@
         "id": "part-49",
         "label": "Prepare the saved macro for browser upload",
         "mode": "local",
-        "text": "function MW_Up() local Z=Networking_SystemMessage TheSim:GetPersistentString([[mw_macro]],function(ok,s) if not ok or not s then Z([[no mw_macro]]) return end local e=s:gsub([[\\]],[[\\\\]]):gsub([[\"]],[[\\\"]]):gsub(string.char(10),[[\\n]]):gsub(string.char(13),[[\\r]]):gsub(string.char(9),[[\\t]]) local b=[[{\"content\":\"]]..e..[[\",\"title\":\"DST macro\",\"language\":\"text\"}]] TheSim:QueryServer([[https://freepastebin.com/api/pastes]],function(r,k,c) if not k or c~=201 then Z([[upload failed ]]..tostring(c)..[[ ]]..tostring(r)) return end local u=r:match([[\"raw_url\"%s*:%s*\"([^\"]+)\"]]) local id=u and u:match([[/raw/([^%s\"]+)]]) if not id then Z([[uploaded but couldn't read ID: ]]..tostring(r)) return end Z([[uploaded ]]..id) if VisitURL then VisitURL([[https://maituananh04032005-hue.github.io/DSTconsole/mw-compare.html?paste=]]..id,true) end end,[[POST]],b) end) end --M",
+        "text": "function MW_Up() local Z=Networking_SystemMessage TheSim:GetPersistentString([[mw_macro]],function(ok,s) if not ok or not s then Z([[no mw_macro]]) return end local e=s:gsub([[\\]],[[\\\\]]):gsub([[\"]],[[\\\"]]):gsub(string.char(10),[[\\n]]):gsub(string.char(13),[[\\r]]):gsub(string.char(9),[[\\t]]) local b=[[{\"content\":\"]]..e..[[\",\"title\":\"DST macro\",\"language\":\"text\"}]] TheSim:QueryServer([[https://freepastebin.com/api/pastes]],function(r,k,c) if not k or c~=201 then Z([[upload failed ]]..tostring(c)..[[ ]]..tostring(r)) return end local u=r:match([[\"raw_url\"%s*:%s*\"([^\"]+)\"]]) local id=u and u:match([[/raw/([^%s\"]+)]]) if not id then Z([[uploaded but couldn't read ID: ]]..tostring(r)) return end Z([[uploaded ]]..id) if VisitURL then VisitURL([[https://jarlini69420-bit.github.io/Read-only-Public-Clipboard-/mw-compare.html?paste=]]..id,true) end end,[[POST]],b) end) end --M",
         "placer": false
       },
       {
