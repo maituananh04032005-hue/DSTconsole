@@ -549,28 +549,6 @@
     ]
   },
   {
-    "id": "group-13",
-    "number": "13",
-    "label": "ONE-TAP SPELLWHEEL",
-    "description": "The D-pad casting helper is optional. Hold the D-pad before tapping the button, swipe to a spell, then release.",
-    "parts": [
-      {
-        "id": "part-33",
-        "label": "Create the one-tap spellwheel button",
-        "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local L if C.ab then return end local T=C.right_root local b=T:AddChild(require[[widgets/imagebutton]]([[images/global.xml]],[[square.tex]])) C.ab=b local W,H=TheSim:GetScreenSize() local w=T:GetWorldPosition() local k=T:GetWorldScale().x b.image:SetScale(1.1/k) b:SetPosition((W*.694-w.x)/k,(H*.224-w.y)/k) b:Hide() b:SetOnClick(function() local h=P.HUD if h:IsSpellWheelOpen() then h:CloseSpellWheel() elseif L and L:IsValid() then L.components.spellbook:OpenSpellBook(P) end end) P:DoPeriodicTask(.4,function() local I=P.replica.inventory local o=I:GetOverflowContainer() local n for _,s in ipairs{I:GetItems(),I:GetEquips(),o and o:GetItems() or {}} do for _,v in pairs(s) do local c=v.components.spellbook if c and c:CanBeUsedBy(P) then n=v break end end if n then break end end if n~=L then L=n if n then local r=n.replica.inventoryitem b:SetTextures(r:GetAtlas(),r:GetImage()) b:Show() else b:Hide() end end end) --M:waxwell,wendy,willow,winona",
-        "placer": false
-      },
-      {
-        "id": "part-34",
-        "label": "Optional Enable spell selection by swiping the virtual D-pad",
-        "mode": "local",
-        "text": "local C=ThePlayer.HUD.controls local s=C.virtualstick local w=C.spellwheel if s.hk then return end s.hk=1 local m,e,o=s.OnTouchMove,s.OnTouchEnd,w.overlay.OnControl w.overlay.OnControl=function(a,c,d) if d and TheInput.GetScreenPosition and s:IsTouchPositionOnStick(TheInput:GetScreenPosition():Get()) then return true end return o(a,c,d) end s.OnTouchMove=function(a,i,x,y) m(a,i,x,y) if w.isopen and i==a.touchID then a.dirX=0 a.dirY=0 local t=w.activeitems local n=#t local c=TWOPI/n local g=math.atan2(a.lastXPos,a.lastYPos)+c/2 if g<0 then g=g+TWOPI end local k=a.length>.3 and math.floor(g/c)%n+1 or 0 if k~=w.cur_cell_index then w.cur_cell_index=0 if t[k] and t[k].widget:IsEnabled() then t[k].widget:SetFocus() w.cur_cell_index=k end end end end s.OnTouchEnd=function(a,i,x,y) local c=w.isopen and i==a.touchID and w.cur_cell_index local r=e(a,i,x,y) if c and c>0 then w.activeitems[c].widget.onclick() end return r end --M:waxwell,wendy,willow,winona",
-        "placer": false
-      }
-    ]
-  },
-  {
     "id": "clip-36",
     "number": "14",
     "label": "CHAT-SCREEN TAP TO TRANSLATE",
