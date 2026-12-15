@@ -649,7 +649,7 @@
   "id": "part-44",
   "label": "Create the HP bar display and layout",
   "mode": "local",
-  "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end P._hd=P._hd or {} local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.K={{.3,.5,1},{.3,1,.3},{.6,.6,.6},{.55,0,0},{1,.1,.1}} R.lastID=nil R.lastTime=0 R.lastData=nil local b=R:AddChild(Wd([[targetbar]])) R.bar=b b.bg=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.bg:SetTint(0,0,0,.65) b.bg:ScaleToSize(320,14) b.f=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.f:SetTint(.3,1,.3,1) b.f:ScaleToSize(316,12) b.name=b:AddChild(Tx(TALKINGFONT,24,[[]])) b.name:SetPosition(0,16) b.hp=b:AddChild(Tx(TALKINGFONT,18,[[]])) b.hp:SetPosition(0,-15) local W,H=TheSim:GetScreenSize() local k=C:GetScale().x R:SetPosition(0,H/(2*k)-105) b:Hide() --M",
+  "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end P._hd=P._hd or {} local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R R.K={{.3,.5,1},{.3,1,.3},{.6,.6,.6},{.55,0,0},{1,.1,.1}} R.lastID=nil R.lastTime=0 R.lastData=nil local b=R:AddChild(Wd([[targetbar]])) R.bar=b b.bg=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.bg:SetTint(0,0,0,.65) b.bg:ScaleToSize(320,14) b.f=b:AddChild(Im([[images/global.xml]],[[square.tex]])) b.f:SetTint(.3,1,.3,1) b.f:ScaleToSize(316,12) b.name=b:AddChild(Tx(TALKINGFONT,24,[[]])) b.name:SetPosition(0,16) b.hp=b:AddChild(Tx(TALKINGFONT,18,[[]])) b.hp:SetPosition(0,-15) local W,H=TheSim:GetScreenSize() local k=C:GetScale().x R:SetPosition(0,H/(2*k)-125) b:Hide() --M",
   "placer": false
 },
       
