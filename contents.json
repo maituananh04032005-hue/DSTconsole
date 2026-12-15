@@ -625,7 +625,7 @@
       }
     ]
   },
-          {
+            {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
@@ -655,7 +655,7 @@
         "id": "part-45",
         "label": "Show target HP bar below battery bar",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:ScaleToSize(210*p+.1,7) R.f:SetPosition(-105+105*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-124) R:Show() end R:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:ScaleToSize(210*p+.1,7) R.f:SetPosition(-105+105*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-104) R:Show() end R:StartUpdating() --M",
         "placer": false
       },
       {
