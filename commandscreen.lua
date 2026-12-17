@@ -710,7 +710,7 @@ local CS = Class(Screen, function(self)
     mkBox(r, PX, PY + PH/2 - 36, PW - 8, 64, .22, .16, .10, 1) -- top bar
 
     -- Title inside the top bar (left). Filters + actions share the same bar.
-    mkText(r, -400, 232, 24, "starvedSteve's Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
+    mkText(r, -400, 232, 24, "DST Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
     mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFONT)
 
     -- Individual filter chips
