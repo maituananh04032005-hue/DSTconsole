@@ -625,7 +625,7 @@
       }
     ]
   },
-           {
+             {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
@@ -648,14 +648,14 @@
         "id": "part-44",
         "label": "Hook announcement to update HP bar and damage",
         "mode": "local",
-        "text": "if not rawget(_G,[[BH_OA]]) then rawset(_G,[[BH_OA]],Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==[[string]] then local n=m:match([[BHP|(.-)|%d+|%d+|%d+]]) if n and ChatHistory and ChatHistory.MWH and ChatHistory.MWH.hpb then pcall(ChatHistory.MWH.hpb,nil,m) return end end return rawget(_G,[[BH_OA]])(m,...) end --M",
+        "text": "if not rawget(_G,[[BH_OA]]) then rawset(_G,[[BH_OA]],Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==[[string]] then local n=m:match([[BHP|.-|%d+|%d+|%d+]]) if n and ChatHistory and ChatHistory.MWH and ChatHistory.MWH.hpb then pcall(ChatHistory.MWH.hpb,nil,m) return end end return rawget(_G,[[BH_OA]])(m,...) end --M",
         "placer": false
       },
       {
         "id": "part-45",
-        "label": "Update inner HP bar without locking C.hpb position",
+        "label": "Update trailing HP from remembered mob HP memory",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local I=R.inner R._o=R._o or 1 R.OnUpdate=function(s,dt) local d=P._ht local placerOpen=false for _,v in pairs(C) do if type(v)==[[table]] and v.shown and v.inst and tostring(v):lower():find([[placer]]) then placerOpen=true break end end if placerOpen then R:Show() I:Show() end if not d or GetTime()-d.t>4.0 or d.cur<=0 then if not placerOpen then R:Hide() R._o=1 end return end local p=math.max(0,math.min(d.cur/d.max,1)) if R._last_n~=d.name then R._last_n=d.name R._o=p end if p<R._o then R._o=math.max(p,R._o-(dt or 0.05)*0.65) else R._o=p end local barW=232 local hW=barW*0.5 R.tr:ScaleToSize(math.max(0.1,barW*R._o),10) R.tr:SetPosition(-hW+(barW*R._o)*0.5,0) R.f:ScaleToSize(math.max(0.1,barW*p),10) R.f:SetPosition(-hW+(barW*p)*0.5,0) R.nm:SetString(d.name) R.nu:SetString(tostring(d.cur)) local dm=P._dm if dm and GetTime()-dm.t<=0.95 then local age=GetTime()-dm.t R.dm:SetString(tostring(dm.val)) R.dm:SetPosition(78+age*10,18+age*12) R.dm:SetAlpha(math.max(0,1-age/0.95)) R.dm:Show() else R.dm:Hide() end R:Show() I:Show() end R:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local I=R.inner R._hp_mem=R._hp_mem or {} R.OnUpdate=function(s,dt) local d=P._ht local placerOpen=false for _,v in pairs(C) do if type(v)==[[table]] and v.shown and v.inst and tostring(v):lower():find([[placer]]) then placerOpen=true break end end if placerOpen then R:Show() I:Show() end if not d or GetTime()-d.t>4.0 or d.cur<=0 then if not placerOpen then R:Hide() end return end local p=math.max(0,math.min(d.cur/d.max,1)) local prev=R._hp_mem[d.name] if prev==nil then prev=p elseif p>prev then prev=p elseif p<prev then prev=math.max(p,prev-(dt or 0.05)*0.65) end R._hp_mem[d.name]=prev local barW=232 local hW=barW*0.5 if prev>p+0.005 then R.tr:ScaleToSize(math.max(0.1,barW*prev),10) R.tr:SetPosition(-hW+(barW*prev)*0.5,0) R.tr:Show() else R.tr:Hide() end R.f:ScaleToSize(math.max(0.1,barW*p),10) R.f:SetPosition(-hW+(barW*p)*0.5,0) R.nm:SetString(d.name) R.nu:SetString(tostring(d.cur)) local dm=P._dm if dm and GetTime()-dm.t<=0.95 then local age=GetTime()-dm.t R.dm:SetString(tostring(dm.val)) R.dm:SetPosition(78+age*10,18+age*12) R.dm:SetAlpha(math.max(0,1-age/0.95)) R.dm:Show() else R.dm:Hide() end R:Show() I:Show() end R:StartUpdating() --M",
         "placer": false
       },
       {
