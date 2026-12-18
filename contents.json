@@ -625,16 +625,16 @@
       }
     ]
   },
-               {
+                 {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
     "parts": [
       {
         "id": "part-42",
-        "label": "Create clean Epic-Healthbar frame without divider bars",
+        "label": "Create Epic-Healthbar frame and register in Button Placer",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local I=R:AddChild(Wd([[inner]])) R.inner=I local Wb,Hb,Bd=236,14,2 local function box(w,h,x,y,r,g,b,a) local i=I:AddChild(Im([[images/global.xml]],[[square.tex]])) i:ScaleToSize(w,h) i:SetTint(r,g,b,a) i:SetPosition(x,y) return i end box(Wb+Bd*4,Hb+Bd*4,0,0,.18,.12,.06,.96) box(Wb+Bd*2,Hb+Bd*2,0,0,.62,.46,.22,1) box(Wb,Hb,0,0,.13,.08,.05,.96) box(Wb+16,5,0,Hb/2+4,.55,.40,.19,.95) box(Wb+16,5,0,-Hb/2-4,.55,.40,.19,.95) box(5,Hb+10,-Wb/2-5,0,.55,.40,.19,.95) box(5,Hb+10,Wb/2+5,0,.55,.40,.19,.95) box(146,24,0,17,.18,.12,.06,.96) box(140,20,0,17,.58,.43,.20,.95) box(134,16,0,17,.20,.14,.08,.92) box(94,22,0,-16,.18,.12,.06,.96) box(88,18,0,-16,.48,.35,.16,.92) box(82,14,0,-16,.12,.08,.05,.95) R.tr=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.tr:SetTint(.92,.76,.74,.82) R.f=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.82,.26,.16,1) R.nm=I:AddChild(Tx(BODYTEXTFONT,25,[[]])) R.nm:SetColour(.97,.92,.80,1) R.nm:SetPosition(0,18) R.nu=I:AddChild(Tx(NUMBERFONT,20,[[]])) R.nu:SetColour(.96,.91,.78,1) R.nu:SetPosition(0,-17) R.dm=I:AddChild(Tx(NUMBERFONT,34,[[]])) R.dm:SetColour(.95,.48,.32,1) R.dm:SetPosition(78,18) R.dm:Hide() local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x if not P._hpb_inited then P._hpb_inited=true R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-114) end R:Hide() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local I=R:AddChild(Wd([[inner]])) R.inner=I local Wb,Hb,Bd=236,14,2 local function box(w,h,x,y,r,g,b,a) local i=I:AddChild(Im([[images/global.xml]],[[square.tex]])) i:ScaleToSize(w,h) i:SetTint(r,g,b,a) i:SetPosition(x,y) return i end box(Wb+Bd*4,Hb+Bd*4,0,0,.18,.12,.06,.96) box(Wb+Bd*2,Hb+Bd*2,0,0,.62,.46,.22,1) box(Wb,Hb,0,0,.13,.08,.05,.96) box(Wb+16,5,0,Hb/2+4,.55,.40,.19,.95) box(Wb+16,5,0,-Hb/2-4,.55,.40,.19,.95) box(5,Hb+10,-Wb/2-5,0,.55,.40,.19,.95) box(5,Hb+10,Wb/2+5,0,.55,.40,.19,.95) box(146,24,0,17,.18,.12,.06,.96) box(140,20,0,17,.58,.43,.20,.95) box(134,16,0,17,.20,.14,.08,.92) box(94,22,0,-16,.18,.12,.06,.96) box(88,18,0,-16,.48,.35,.16,.92) box(82,14,0,-16,.12,.08,.05,.95) R.tr=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.tr:SetTint(.92,.76,.74,.82) R.f=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.82,.26,.16,1) R.nm=I:AddChild(Tx(BODYTEXTFONT,25,[[]])) R.nm:SetColour(.97,.92,.80,1) R.nm:SetPosition(0,18) R.nu=I:AddChild(Tx(NUMBERFONT,20,[[]])) R.nu:SetColour(.96,.91,.78,1) R.nu:SetPosition(0,-17) R.dm=I:AddChild(Tx(NUMBERFONT,34,[[]])) R.dm:SetColour(.95,.48,.32,1) R.dm:SetPosition(78,18) R.dm:Hide() local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x if not P._hpb_inited then P._hpb_inited=true R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-114) end local P2=C.btnplacer if P2 then for _,v in pairs(P2) do if type(v)==[[table]] and v.hpb==nil and type(v[1])==[[table]] then table.insert(v,{name=[[HP Bars Root]],widget=R,key=[[hpb]]}) break end end end R:Hide() --M",
         "placer": false
       },
       {
