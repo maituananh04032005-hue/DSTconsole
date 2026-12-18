@@ -625,16 +625,16 @@
       }
     ]
   },
-         {
+           {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
     "parts": [
       {
         "id": "part-42",
-        "label": "Create Epic-Healthbar 3-tier frame and damage label",
+        "label": "Create Epic-Healthbar 3-tier frame inside movable root",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local Wb,Hb,Bd=236,14,2 local function box(w,h,x,y,r,g,b,a) local i=R:AddChild(Im([[images/global.xml]],[[square.tex]])) i:ScaleToSize(w,h) i:SetTint(r,g,b,a) i:SetPosition(x,y) return i end box(Wb+Bd*4,Hb+Bd*4,0,0,.18,.12,.06,.96) box(Wb+Bd*2,Hb+Bd*2,0,0,.62,.46,.22,1) box(Wb,Hb,0,0,.13,.08,.05,.96) box(Wb+16,5,0,Hb/2+4,.55,.40,.19,.95) box(Wb+16,5,0,-Hb/2-4,.55,.40,.19,.95) box(5,Hb+10,-Wb/2-5,0,.55,.40,.19,.95) box(5,Hb+10,Wb/2+5,0,.55,.40,.19,.95) box(146,24,0,17,.18,.12,.06,.96) box(140,20,0,17,.58,.43,.20,.95) box(134,16,0,17,.20,.14,.08,.92) box(94,22,0,-16,.18,.12,.06,.96) box(88,18,0,-16,.48,.35,.16,.92) box(82,14,0,-16,.12,.08,.05,.95) box(2,Hb-2,-Wb*.2,0,.55,.40,.20,.75) box(2,Hb-2,Wb*.2,0,.55,.40,.20,.75) R.tr=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.tr:SetTint(.88,.68,.64,.35) R.f=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.82,.26,.16,1) R.nm=R:AddChild(Tx(BODYTEXTFONT,25,[[]])) R.nm:SetColour(.97,.92,.80,1) R.nm:SetPosition(0,18) R.nu=R:AddChild(Tx(NUMBERFONT,20,[[]])) R.nu:SetColour(.96,.91,.78,1) R.nu:SetPosition(0,-17) R.dm=R:AddChild(Tx(NUMBERFONT,34,[[]])) R.dm:SetColour(.95,.48,.32,1) R.dm:SetPosition(78,18) R.dm:Hide() R:Hide() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local I=R:AddChild(Wd([[inner]])) R.inner=I local Wb,Hb,Bd=236,14,2 local function box(w,h,x,y,r,g,b,a) local i=I:AddChild(Im([[images/global.xml]],[[square.tex]])) i:ScaleToSize(w,h) i:SetTint(r,g,b,a) i:SetPosition(x,y) return i end box(Wb+Bd*4,Hb+Bd*4,0,0,.18,.12,.06,.96) box(Wb+Bd*2,Hb+Bd*2,0,0,.62,.46,.22,1) box(Wb,Hb,0,0,.13,.08,.05,.96) box(Wb+16,5,0,Hb/2+4,.55,.40,.19,.95) box(Wb+16,5,0,-Hb/2-4,.55,.40,.19,.95) box(5,Hb+10,-Wb/2-5,0,.55,.40,.19,.95) box(5,Hb+10,Wb/2+5,0,.55,.40,.19,.95) box(146,24,0,17,.18,.12,.06,.96) box(140,20,0,17,.58,.43,.20,.95) box(134,16,0,17,.20,.14,.08,.92) box(94,22,0,-16,.18,.12,.06,.96) box(88,18,0,-16,.48,.35,.16,.92) box(82,14,0,-16,.12,.08,.05,.95) box(2,Hb-2,-Wb*.2,0,.55,.40,.20,.75) box(2,Hb-2,Wb*.2,0,.55,.40,.20,.75) R.tr=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.tr:SetTint(.88,.68,.64,.35) R.f=I:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.82,.26,.16,1) R.nm=I:AddChild(Tx(BODYTEXTFONT,25,[[]])) R.nm:SetColour(.97,.92,.80,1) R.nm:SetPosition(0,18) R.nu=I:AddChild(Tx(NUMBERFONT,20,[[]])) R.nu:SetColour(.96,.91,.78,1) R.nu:SetPosition(0,-17) R.dm=I:AddChild(Tx(NUMBERFONT,34,[[]])) R.dm:SetColour(.95,.48,.32,1) R.dm:SetPosition(78,18) R.dm:Hide() local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x if not P._hpb_inited then P._hpb_inited=true R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-114) end R:Hide() --M",
         "placer": false
       },
       {
@@ -648,14 +648,14 @@
         "id": "part-44",
         "label": "Hook announcement to update HP bar and damage",
         "mode": "local",
-        "text": "if not rawget(_G,[[BH_OA]]) then rawset(_G,[[BH_OA]],Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==[[string]] then local n=m:match([[BHP|.-|%d+|%d+|%d+]]) if n and ChatHistory and ChatHistory.MWH and ChatHistory.MWH.hpb then pcall(ChatHistory.MWH.hpb,nil,m) return end end return rawget(_G,[[BH_OA]])(m,...) end --M",
+        "text": "if not rawget(_G,[[BH_OA]]) then rawset(_G,[[BH_OA]],Networking_Announcement) end function Networking_Announcement(m,...) if type(m)==[[string]] then local n=m:match([[BHP|(.-)|%d+|%d+|%d+]]) if n and ChatHistory and ChatHistory.MWH and ChatHistory.MWH.hpb then pcall(ChatHistory.MWH.hpb,nil,m) return end end return rawget(_G,[[BH_OA]])(m,...) end --M",
         "placer": false
       },
       {
         "id": "part-45",
-        "label": "Update HP bar while respecting Button Placer offset",
+        "label": "Update inner HP bar without locking C.hpb position",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R._o=R._o or 1 P._hpb_off=P._hpb_off or {x=0,y=-114} local origSetPos=R.SetPosition local lockGuard=false R.SetPosition=function(s,x,y,z) if type(x)==[[table]] then y,z=x.y,x.z x=x.x end if not lockGuard and s._shown_by_upd then local bx=(W*.5-w.x)/k local by=(H-w.y)/k P._hpb_off.x=x-bx P._hpb_off.y=y-by end return origSetPos(s,x,y,z) end R.OnUpdate=function(s,dt) local d=P._ht local placerOpen=C.btnplacer and C.btnplacer.shown if placerOpen then R:Show() end if not d or GetTime()-d.t>4.0 or d.cur<=0 then if not placerOpen then R._shown_by_upd=false R:Hide() R._o=1 end return end local p=math.max(0,math.min(d.cur/d.max,1)) if R._last_n~=d.name then R._last_n=d.name R._o=p end if p<R._o then R._o=math.max(p,R._o-(dt or 0.05)*0.65) else R._o=p end local barW=232 local hW=barW*0.5 R.tr:ScaleToSize(math.max(0.1,barW*R._o),10) R.tr:SetPosition(-hW+(barW*R._o)*0.5,0) R.f:ScaleToSize(math.max(0.1,barW*p),10) R.f:SetPosition(-hW+(barW*p)*0.5,0) R.nm:SetString(d.name) R.nu:SetString(tostring(d.cur)) local dm=P._dm if dm and GetTime()-dm.t<=0.95 then local age=GetTime()-dm.t R.dm:SetString(tostring(dm.val)) R.dm:SetPosition(78+age*10,18+age*12) R.dm:SetAlpha(math.max(0,1-age/0.95)) R.dm:Show() else R.dm:Hide() end if not placerOpen then lockGuard=true origSetPos(R,(W*.5-w.x)/k+P._hpb_off.x,(H-w.y)/k+P._hpb_off.y) lockGuard=false end R._shown_by_upd=true R:Show() end R:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local I=R.inner R._o=R._o or 1 R.OnUpdate=function(s,dt) local d=P._ht local placerOpen=false for _,v in pairs(C) do if type(v)==[[table]] and v.shown and v.inst and tostring(v):lower():find([[placer]]) then placerOpen=true break end end if placerOpen then R:Show() I:Show() end if not d or GetTime()-d.t>4.0 or d.cur<=0 then if not placerOpen then R:Hide() R._o=1 end return end local p=math.max(0,math.min(d.cur/d.max,1)) if R._last_n~=d.name then R._last_n=d.name R._o=p end if p<R._o then R._o=math.max(p,R._o-(dt or 0.05)*0.65) else R._o=p end local barW=232 local hW=barW*0.5 R.tr:ScaleToSize(math.max(0.1,barW*R._o),10) R.tr:SetPosition(-hW+(barW*R._o)*0.5,0) R.f:ScaleToSize(math.max(0.1,barW*p),10) R.f:SetPosition(-hW+(barW*p)*0.5,0) R.nm:SetString(d.name) R.nu:SetString(tostring(d.cur)) local dm=P._dm if dm and GetTime()-dm.t<=0.95 then local age=GetTime()-dm.t R.dm:SetString(tostring(dm.val)) R.dm:SetPosition(78+age*10,18+age*12) R.dm:SetAlpha(math.max(0,1-age/0.95)) R.dm:Show() else R.dm:Hide() end R:Show() I:Show() end R:StartUpdating() --M",
         "placer": false
       },
       {
