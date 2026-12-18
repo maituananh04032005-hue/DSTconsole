@@ -625,23 +625,23 @@
       }
     ]
   },
-              {
+        {
     "id": "group-17",
     "number": "17",
     "label": "HP BARS",
     "parts": [
       {
         "id": "part-42",
-        "label": "Create inventory-slot styled HP bar widget",
+        "label": "Create clean bordered HP bar widget",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local function mkSlot(w,h,a) local i=R:AddChild(Im()) local ok=pcall(function() i:SetTexture([[images/hud.xml]],[[inv_slot.tex]]) end) if not ok then i:SetTexture([[images/global.xml]],[[square.tex]]) i:SetTint(.16,.11,.06,a or .92) else i:SetTint(1,1,1,a or .95) end i:SetSize(w,h) return i end mkSlot(224,22,.95) R.g=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.g:SetTint(.05,.03,.02,.85) R.g:ScaleToSize(212,10) R.f=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.78,.16,.14,1) R.nm=R:AddChild(Tx(BODYTEXTFONT,25,[[]])) R.nm:SetColour(.96,.88,.72,1) R.nm:SetPosition(0,22) R.nu=R:AddChild(Tx(BODYTEXTFONT,20,[[]])) R.nu:SetColour(.92,.82,.62,1) R.nu:SetPosition(0,-21) R:Hide() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls if C.hpb then C.hpb:Kill() end local Wd,Im,Tx=require[[widgets/widget]],require[[widgets/image]],require[[widgets/text]] local R=C:AddChild(Wd([[hpb]])) C.hpb=R local Wb,Hb,Bd=216,12,2 local function box(w,h,x,y,r,g,b,a) local i=R:AddChild(Im([[images/global.xml]],[[square.tex]])) i:SetSize(w,h) i:SetTint(r,g,b,a) i:SetPosition(x,y) return i end box(Wb,Hb,0,0,.06,.04,.03,.88) box(Wb+Bd*2,Bd,0,Hb/2+Bd/2,.72,.56,.28,.95) box(Wb+Bd*2,Bd,0,-Hb/2-Bd/2,.72,.56,.28,.95) box(Bd,Hb,-Wb/2-Bd/2,0,.72,.56,.28,.95) box(Bd,Hb,Wb/2+Bd/2,0,.72,.56,.28,.95) R.f=R:AddChild(Im([[images/global.xml]],[[square.tex]])) R.f:SetTint(.82,.18,.15,1) R.nm=R:AddChild(Tx(BODYTEXTFONT,32,[[]])) R.nm:SetColour(.96,.88,.72,1) R.nm:SetPosition(0,27) R.nu=R:AddChild(Tx(BODYTEXTFONT,26,[[]])) R.nu:SetColour(.92,.82,.62,1) R.nu:SetPosition(0,-27) R:Hide() --M",
         "placer": false
       },
       {
         "id": "part-43",
         "label": "Spawn floating damage numbers around hit mob",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local Wd,Tx=require[[widgets/widget]],require[[widgets/text]] if C.dmg_layer then C.dmg_layer:Kill() end local L=C:AddChild(Wd([[dmg_layer]])) C.dmg_layer=L P._ht=nil P._dmgs=P._dmgs or {} local function spawnDmg(val,x,y,z) local ox,oy=(math.random()-0.5)*70,(math.random()-0.5)*28 local item={x=x,y=y,z=z,ox=ox,oy=oy,t0=GetTime(),dur=0.9} local w=L:AddChild(Tx(NUMBERFONT,28,[[-]]..tostring(val))) w:SetColour(1,.42,.1,1) item.w=w table.insert(P._dmgs,item) end ChatHistory.MWH=ChatHistory.MWH or {} ChatHistory.MWH.hpb=function(t,msg) local name,cur,max,dmg,x,y,z=msg:match([[BHP|(.-)|(%d+)|(%d+)|(%d+)|([%-%d%.]+)|([%-%d%.]+)|([%-%d%.]+)]]) if not name then return end cur,max,dmg=tonumber(cur),tonumber(max),tonumber(dmg) or 0 if not max or max<=0 or name==[[0]] then P._ht=nil else P._ht={name=name,cur=cur,max=max,t=GetTime()} if dmg>0 and x and y and z then spawnDmg(dmg,tonumber(x),tonumber(y),tonumber(z)) end end return true end L.OnUpdate=function(s,dt) local now=GetTime() local cw=C:GetWorldPosition() local cs=C:GetScale().x for i=#P._dmgs,1,-1 do local it=P._dmgs[i] local age=now-it.t0 if age>=it.dur then it.w:Kill() table.remove(P._dmgs,i) else local sx,sy=TheSim:GetScreenPos(it.x,it.y+2.2,it.z) local px=(sx-cw.x)/cs+it.ox local py=(sy-cw.y)/cs+it.oy+age*36 it.w:SetPosition(px,py) it.w:SetAlpha(math.max(0,1-age/it.dur)) end end end L:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local Wd,Tx=require[[widgets/widget]],require[[widgets/text]] if C.dmg_layer then C.dmg_layer:Kill() end local L=C:AddChild(Wd([[dmg_layer]])) C.dmg_layer=L P._ht=nil P._dmgs=P._dmgs or {} local function spawnDmg(val,x,y,z) local ox,oy=(math.random()-0.5)*70,(math.random()-0.5)*28 local item={x=x,y=y,z=z,ox=ox,oy=oy,t0=GetTime(),dur=0.9} local w=L:AddChild(Tx(NUMBERFONT,38,[[-]]..tostring(val))) w:SetColour(1,.42,.1,1) item.w=w table.insert(P._dmgs,item) end ChatHistory.MWH=ChatHistory.MWH or {} ChatHistory.MWH.hpb=function(t,msg) local name,cur,max,dmg,x,y,z=msg:match([[BHP|(.-)|(%d+)|(%d+)|(%d+)|([%-%d%.]+)|([%-%d%.]+)|([%-%d%.]+)]]) if not name then return end cur,max,dmg=tonumber(cur),tonumber(max),tonumber(dmg) or 0 if not max or max<=0 or name==[[0]] then P._ht=nil else P._ht={name=name,cur=cur,max=max,t=GetTime()} if dmg>0 and x and y and z then spawnDmg(dmg,tonumber(x),tonumber(y),tonumber(z)) end end return true end L.OnUpdate=function(s,dt) local now=GetTime() local cw=C:GetWorldPosition() local cs=C:GetScale().x for i=#P._dmgs,1,-1 do local it=P._dmgs[i] local age=now-it.t0 if age>=it.dur then it.w:Kill() table.remove(P._dmgs,i) else local sx,sy=TheSim:GetScreenPos(it.x,it.y+2.2,it.z) local px=(sx-cw.x)/cs+it.ox local py=(sy-cw.y)/cs+it.oy+age*36 it.w:SetPosition(px,py) it.w:SetAlpha(math.max(0,1-age/it.dur)) end end end L:StartUpdating() --M",
         "placer": false
       },
       {
@@ -655,7 +655,7 @@
         "id": "part-45",
         "label": "Update target HP bar position below battery bar",
         "mode": "local",
-        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:ScaleToSize(210*p+.1,8) R.f:SetPosition(-105+105*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-104) R:Show() end R:StartUpdating() --M",
+        "text": "local P=ThePlayer local C=P.HUD.controls local R=C.hpb local W,H=TheSim:GetScreenSize() local w=C:GetWorldPosition() local k=C:GetScale().x R.OnUpdate=function(s,dt) local d=P._ht if not d or GetTime()-d.t>4.0 or d.cur<=0 then R:Hide() return end local p=math.max(0,math.min(d.cur/d.max,1)) R.f:SetSize(math.max(1,212*p),8) R.f:SetPosition(-106+106*p,0) R.nm:SetString(d.name) R.nu:SetString(d.cur..[[ / ]]..d.max) R:SetPosition((W*.5-w.x)/k,(H-w.y)/k-104) R:Show() end R:StartUpdating() --M",
         "placer": false
       },
       {
