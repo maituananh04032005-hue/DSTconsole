@@ -585,29 +585,29 @@
     ]
   },
   {
-    "id": "group-15",
+    "id": "clip-mxvqcgog-ixae6",
     "number": "15",
     "label": "FARM TILLER",
     "parts": [
       {
-        "id": "part-38",
-        "label": "Create the farm-tilling button and visual indicators",
+        "id": "part-mxvqcgog-pz8bz",
+        "label": "Create the farm-tilling squares (grid placer art)",
         "mode": "local",
-        "text": "local P=ThePlayer local T=P.HUD.controls.right_root if T.gr then T.gr:Kill() end local R=require local g=T:AddChild(R[[widgets/widget]]([[g]])) T.gr=g local D={} T.dd=D local M=TheWorld.Map local k=T:GetWorldScale().x for n=0,8 do local d=g:AddChild(R[[widgets/imagebutton]]([[images/global.xml]],[[square.tex]])) d:ForceImageSize(34/k,34/k) d:SetImageNormalColour(.2,1,.2,.85) d:SetOnClick(function() if T.tp then T.tp(d.wx,d.wz) end end) D[n]=d end g.OnUpdate=function() pcall(function() local h=P.replica.inventory:GetEquippedItem(EQUIPSLOTS.HANDS) local x,_,z=P.Transform:GetWorldPosition() local c,_,y=M:GetTileCenterPoint(x,0,z) if not(h and h.prefab:find([[hoe]]) and M:IsFarmableSoilAtPoint(c,0,y)) then g:Hide() return end g:Show() local w=T:GetWorldPosition() for n=0,8 do local a,b=c+(n%3-1)*4/3,y+((n-n%3)/3-1)*4/3 local X,Y=TheSim:GetScreenPos(a,0,b) local d=D[n] d.wx=a d.wz=b d:Show() d:SetPosition((X-w.x)/k,(Y-w.y)/k) end end) end g:StartUpdating() --M",
+        "text": "local P=ThePlayer local T=P.HUD.controls.right_root if T.gr then pcall(function() T.gr:Kill() end) T.gr=nil end if T.tl and T.tl.off then pcall(T.tl.off) end local S={E={}} T.tl=S local M=TheWorld.Map pcall(function() TheSim:LoadPrefabs({[[axisalignedplacement_outline]]}) end) for n=0,8 do local g=CreateEntity() g.entity:SetCanSleep(false) g.persists=false g.entity:AddTransform() g.entity:AddAnimState() for _,t in ipairs({[[CLASSIFIED]],[[NOCLICK]],[[NOBLOCK]],[[FX]],[[DECOR]],[[placer]]}) do g:AddTag(t) end local m=g.AnimState m:SetBank([[gridplacer]]) m:SetBuild([[gridplacer]]) m:PlayAnimation([[unit]]) m:SetScale(1.28,1.28) m:SetLayer(LAYER_WORLD_BACKGROUND) m:SetSortOrder(3) m:SetFinalOffset(7) m:SetOrientation(ANIM_ORIENTATION.OnGround) m:SetLightOverride(1) m:SetMultColour(.3,1,.3,.9) g:Hide() g.vis=false S.E[n]=g end S.k=P:DoPeriodicTask(.2,function() pcall(function() local h=P.replica.inventory:GetEquippedItem(EQUIPSLOTS.HANDS) local x,_,z=P.Transform:GetWorldPosition() local c,_,y=M:GetTileCenterPoint(x,0,z) local on=h and h.prefab:find([[hoe]]) and M:IsFarmableSoilAtPoint(c,0,y) local key=on and (c..[[,]]..y) or nil if key~=S.key then S.key=key for _,g in pairs(S.E) do g.cd=nil end end for n=0,8 do local g=S.E[n] local ok=false if on then local X,Z=c+(n%3-1)*4/3,y+((n-n%3)/3-1)*4/3 g.wx,g.wz=X,Z g.Transform:SetPosition(X,0,Z) if GetTime()>=(g.cd or 0) then ok=true end end g.vis=ok if ok then g:Show() else g:Hide() end end end) end) S.off=function() if S.k then S.k:Cancel() end for _,g in pairs(S.E) do if g:IsValid() then g:Remove() end end for _,n in ipairs({[[h1]],[[h2]]}) do if S[n] then pcall(function() S[n]:Remove() end) end end end --M",
         "placer": false
       },
       {
-        "id": "part-39",
+        "id": "part-mxvqcgog-3kbah",
         "label": "Handle the tilling action and target position",
         "mode": "local",
         "text": "local P=ThePlayer local T=P.HUD.controls.right_root T.tp=function(x,z) local c=P.components.playercontroller if not c then return end local h=P.replica.inventory:GetEquippedItem(EQUIPSLOTS.HANDS) if not h then return end local a=P.components.playeractionpicker local p=Vector3(x,0,z) local t=(a:GetPointActions(p,h,true)or{})[1] if not(t and t.action) then return end local C=t.action local l,X,Z=c:GetPlatformRelativePosition(x,z) local m=c:EncodeControlMods() c.remote_controls[CONTROL_SECONDARY]=0 SendRPCToServer(RPC.RightClick,C.code,X,Z,nil,nil,m,C.canforce,C.mod_name,l,l~=nil) end --M",
         "placer": false
       },
       {
-        "id": "part-40",
-        "label": "Update the tiller display and nearby planting state",
+        "id": "part-mxvqcgog-l7w90",
+        "label": "Add the tap handler (tap a square to till it, then it disappears)",
         "mode": "local",
-        "text": "local P=ThePlayer local T=P.HUD.controls.right_root local g=T.gr if not g.av then g.av=1 local o=g.OnUpdate g.OnUpdate=function() o() pcall(function() local x,_,z=P.Transform:GetWorldPosition() local A,B=TheSim:GetScreenPos(x,0,z) local _,Y=TheSim:GetScreenPos(x,1,z) local u=Y-B for _,d in pairs(T.dd) do if d.shown then local X,V=TheSim:GetScreenPos(d.wx,0,d.wz) if math.abs(X-A)<.6*u and V>B-.3*u and V<B+2*u then d:Hide() end end end end) end end --M",
+        "text": "local P=ThePlayer local T=P.HUD.controls.right_root local S=T.tl if not S then return end for _,n in ipairs({[[h1]],[[h2]]}) do if S[n] then pcall(function() S[n]:Remove() end) S[n]=nil end end S.T={} S.h1=TheInput:AddTouchStartHandler(function(i,x,y) if not TheInput:GetHUDEntityAtPoint(x,y) then S.T[i]={x,y} end end) S.h2=TheInput:AddTouchEndHandler(function(i,x,y) local s=S.T[i] S.T[i]=nil if P~=ThePlayer or not s or math.abs(s[1]-x)+math.abs(s[2]-y)>25 then return end local wx,_,wz=TheSim:ProjectScreenPos(x,y) if not wx then return end local b,bd for n=0,8 do local g=S.E[n] if g and g:IsValid() and g.vis then local d=(g.wx-wx)^2+(g.wz-wz)^2 if d<.5 and(not bd or d<bd) then b,bd=g,d end end end if b and T.tp then b.vis=false b:Hide() b.cd=math.huge T.tp(b.wx,b.wz) end end) --M",
         "placer": false
       }
     ]
