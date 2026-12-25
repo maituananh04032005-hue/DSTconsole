@@ -656,7 +656,7 @@
       }
     ]
   },
-  {
+    {
     "id": "clip-mxzgw73h-vrkb2",
     "number": "17",
     "label": "HP BARS BY BEYOND",
@@ -665,14 +665,14 @@
         "id": "part-mxzgw73h-a76lx",
         "label": "Boss bar",
         "mode": "local",
-        "text": "local P=ThePlayer if P._hbw then P._hbw:Kill() end local W=P.HUD:AddChild(require(\"widgets/widget\")(\"hb\")) P._hbw=W W:SetVAnchor(ANCHOR_TOP) W:SetHAnchor(ANCHOR_MIDDLE) W:SetScaleMode(SCALEMODE_PROPORTIONAL) W:SetPosition(0,-170) local Img=require(\"widgets/image\") local bg=W:AddChild(Img(\"images/global.xml\",\"square.tex\")) bg:SetTint(0,0,0,0.8) bg:SetSize(420,26) local fill=W:AddChild(Img(\"images/global.xml\",\"square.tex\")) W.fill=fill fill:SetTint(0.8,0.1,0.1,1) fill:SetSize(412,18) local name=W:AddChild(require(\"widgets/text\")(TALKINGFONT,30,\"\")) W.title=name name:SetPosition(0,28) local hp=W:AddChild(require(\"widgets/text\")(NUMBERFONT,22,\"\")) W.num=hp W:Hide() --M",
+        "text": "local P=ThePlayer if P._hbw then P._hbw:Kill() end local W=P.HUD:AddChild(require(\"widgets/widget\")(\"hb\")) P._hbw=W W:SetVAnchor(ANCHOR_TOP) W:SetHAnchor(ANCHOR_MIDDLE) W:SetScaleMode(SCALEMODE_PROPORTIONAL) W:SetPosition(0,-170) local Img=require(\"widgets/image\") local bg=W:AddChild(Img(\"images/global.xml\",\"square.tex\")) bg:SetTint(0,0,0,0.8) bg:SetSize(210,22) local fill=W:AddChild(Img(\"images/global.xml\",\"square.tex\")) W.fill=fill fill:SetTint(0.8,0.1,0.1,1) fill:SetSize(206,16) local name=W:AddChild(require(\"widgets/text\")(TALKINGFONT,20,\"\")) W.title=name name:SetPosition(0,22) local hp=W:AddChild(require(\"widgets/text\")(NUMBERFONT,16,\"\")) W.num=hp W:Hide() --M",
         "placer": false
       },
       {
         "id": "part-mxzgw73h-hvdkr",
         "label": "Mob bar",
         "mode": "local",
-        "text": "local P=ThePlayer if P._hmw then P._hmw:Kill() end local W=P.HUD:AddChild(require(\"widgets/widget\")(\"mb\")) P._hmw=W W:SetVAnchor(ANCHOR_TOP) W:SetHAnchor(ANCHOR_MIDDLE) W:SetScaleMode(SCALEMODE_PROPORTIONAL) W:SetPosition(0,-235) local bg=W:AddChild(require(\"widgets/image\")(\"images/global.xml\",\"square.tex\")) bg:SetTint(0,0,0,0.8) bg:SetSize(300,22) local fill=W:AddChild(require(\"widgets/image\")(\"images/global.xml\",\"square.tex\")) W.fill=fill fill:SetTint(0.9,0.5,0.1,1) fill:SetSize(294,16) local name=W:AddChild(require(\"widgets/text\")(TALKINGFONT,26,\"\")) W.title=name name:SetPosition(0,24) local hp=W:AddChild(require(\"widgets/text\")(NUMBERFONT,18,\"\")) W.num=hp W:Hide() --M",
+        "text": "local P=ThePlayer if P._hmw then P._hmw:Kill() end local W=P.HUD:AddChild(require(\"widgets/widget\")(\"mb\")) P._hmw=W W:SetVAnchor(ANCHOR_TOP) W:SetHAnchor(ANCHOR_MIDDLE) W:SetScaleMode(SCALEMODE_PROPORTIONAL) W:SetPosition(0,-225) local bg=W:AddChild(require(\"widgets/image\")(\"images/global.xml\",\"square.tex\")) bg:SetTint(0,0,0,0.8) bg:SetSize(108,18) local fill=W:AddChild(require(\"widgets/image\")(\"images/global.xml\",\"square.tex\")) W.fill=fill fill:SetTint(0.9,0.5,0.1,1) fill:SetSize(103,12) local name=W:AddChild(require(\"widgets/text\")(TALKINGFONT,16,\"\")) W.title=name name:SetPosition(0,18) local hp=W:AddChild(require(\"widgets/text\")(NUMBERFONT,14,\"\")) W.num=hp W:Hide() --M",
         "placer": false
       },
       {
@@ -686,7 +686,7 @@
         "id": "part-mxzgw73h-mo2eh",
         "label": "Health bar updates",
         "mode": "local",
-        "text": "local P=ThePlayer if P._hbtask then P._hbtask:Cancel() end if P._mtask then P._mtask:Cancel() end local function hbupdate() local n,c,m=(P._hbb and P._hbb:value() or \"\"):match(\"(.+)|(%d+)|(%d+)\") if n then c,m=tonumber(c),math.max(tonumber(m),1) local w=math.max(412*c/m,1) if P._hbw and P._hbw.fill then P._hbw:Show() P._hbw.fill:SetSize(w,18) P._hbw.fill:SetPosition(-206+w/2,0) P._hbw.title:SetString(n) P._hbw.num:SetString(c..\" / \"..m) end elseif P._hbw then P._hbw:Hide() end end local function mupdate() local n,c,m=(P._hbm and P._hbm:value() or \"\"):match(\"(.+)|(%d+)|(%d+)\") if n then c,m=tonumber(c),math.max(tonumber(m),1) local w=math.max(294*c/m,1) if P._hmw and P._hmw.fill then P._hmw:Show() P._hmw.fill:SetSize(w,16) P._hmw.fill:SetPosition(-147+w/2,0) P._hmw.title:SetString(n) P._hmw.num:SetString(c..\" / \"..m) end elseif P._hmw then P._hmw:Hide() end end P._hbtask=P:DoPeriodicTask(0.2,hbupdate) P._mtask=P:DoPeriodicTask(0.2,mupdate) --M",
+        "text": "local P=ThePlayer if P._hbtask then P._hbtask:Cancel() end if P._mtask then P._mtask:Cancel() end local function hbupdate() local n,c,m=(P._hbb and P._hbb:value() or \"\"):match(\"(.+)|(%d+)|(%d+)\") if n then c,m=tonumber(c),math.max(tonumber(m),1) local w=math.max(206*c/m,1) if P._hbw and P._hbw.fill then P._hbw:Show() P._hbw.fill:SetSize(w,16) P._hbw.fill:SetPosition(-103+w/2,0) P._hbw.title:SetString(n) P._hbw.num:SetString(c..\" / \"..m) end elseif P._hbw then P._hbw:Hide() end end local function mupdate() local n,c,m=(P._hbm and P._hbm:value() or \"\"):match(\"(.+)|(%d+)|(%d+)\") if n then c,m=tonumber(c),math.max(tonumber(m),1) local w=math.max(103*c/m,1) if P._hmw and P._hmw.fill then P._hmw:Show() P._hmw.fill:SetSize(w,12) P._hmw.fill:SetPosition(-51.5+w/2,0) P._hmw.title:SetString(n) P._hmw.num:SetString(c..\" / \"..m) end elseif P._hmw then P._hmw:Hide() end end P._hbtask=P:DoPeriodicTask(0.2,hbupdate) P._mtask=P:DoPeriodicTask(0.2,mupdate) --M",
         "placer": false
       },
       {
