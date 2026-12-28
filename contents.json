@@ -717,11 +717,11 @@
       "text": "local P=ThePlayer if P._dlt then P._dlt:Cancel() end if P._dlp then for _,k in ipairs(P._dlp) do if k then k:Cancel() end end end P._dlp={} local pv={} local function pop(w,x,d) if not w then return end local t=w:AddChild(require(\"widgets/text\")(NUMBERFONT,28,(d<0 and \"-\" or \"+\")..math.abs(d))) local r,g,b=1,0.25,0.25 if d>0 then r,g,b=0.3,1,0.3 end local a=0 t:SetPosition(x,0) t:SetColour(r,g,b,1) t.inst:DoPeriodicTask(0.03,function() a=a+1 t:SetPosition(x,a*1.2) t:SetColour(r,g,b,math.max(0,1-a/80)) if a>=80 then t:Kill() end end) end P._dlt=P:DoPeriodicTask(0.2,function() pcall(function() local net=P._hbb local n,c=net and net:value():match(\"(.+)|(%d+)|%d+\") c=tonumber(c) local o=pv._hbb if n and c then if o and o.n==n and o.c~=c then pop(P._hbw,250,c-o.c) end pv._hbb={n=n,c=c} else pv._hbb=nil end end) end) --M",
       "placer": false
     },
-        {
+            {
       "id": "part-my6h69cc-dy100",
       "label": "Small bars position",
       "mode": "local",
-      "text": "local R=ThePlayer.HUD.controls.hpb17 if not R then return end local OY=100 local function w(b) b._sp=b._sp or b.SetPosition b.SetPosition=function(s,x,y) b._sp(s,x,y-OY) end end R.mk0=R.mk0 or R.mk R.mk=function(i) local b=R.mk0(i) w(b) return b end for _,b in pairs(R.B) do w(b) end --M",
+      "text": "local P=ThePlayer if P._hbpos then P._hbpos:Cancel() end local OY=100 local function w(b) if b._sp then return end b._sp=b.SetPosition b.SetPosition=function(s,x,y) b._sp(s,x,y-OY) end end P._hbpos=P:DoPeriodicTask(0.1,function() local R=P.HUD.controls.hpb17 if R then for _,b in pairs(R.B) do w(b) end end end) --M",
       "placer": false
     },
     {
