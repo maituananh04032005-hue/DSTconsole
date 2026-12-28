@@ -1318,54 +1318,47 @@
     ]
   },
   {
-    "id": "clip-my26m9n8-ddzeh",
-    "number": "41",
-    "label": "SEASON CLOCK, BADGE LAYOUT AND COMPASS - BEYOND",
-    "parts": [
-      {
-        "id": "part-my26m9n8-919ff",
-        "label": "Season clock update function",
-        "mode": "local",
-        "text": "ThePlayer._lsu=function() local R=ThePlayer._lsk local s=TheWorld.state local O={\"autumn\",\"winter\",\"spring\",\"summer\"} local q=1 for i,v in ipairs(O) do if v==s.season then q=i end end local e,r=s.elapseddaysinseason or 0,s.remainingdaysinseason or 0 local n=e+r local p=n>0 and (e+(s.time or 0))/n or 0 R._h:SetRotation(((q-1)+p)*90) for i,g in ipairs(R._g) do local k=math.ceil(i/4) local c=R._c[k] local d=i%2==0 and .75 or 1 g:SetTint(c[1]*d,c[2]*d,c[3]*d,k==q and 1 or .4) end local nm=(s.season or \"\"):gsub(\"^%l\",string.upper) R._t:SetString(nm) end --M",
-        "placer": false
-      },
-      {
-        "id": "part-my26m9n8-mnv5d",
-        "label": "Season clock face",
-        "mode": "local",
-        "text": "local P=ThePlayer local c=P.HUD.controls local Wd=require(\"widgets/widget\") local Im=require(\"widgets/image\") if P._lsk then P._lsk:Kill() end local R=c.sidepanel:AddChild(Wd(\"lsk\")) R:SetPosition(-35,0) R:SetScale(1.2) R:SetClickable(false) local f=R:AddChild(Im(\"images/hud.xml\",\"clock_NIGHT.tex\")) f:SetScale(.5) f:SetClickable(false) P._lsk=R --M",
-        "placer": false
-      },
-      {
-        "id": "part-my26m9n8-8nsw9",
-        "label": "Season clock wedges",
-        "mode": "local",
-        "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") R._c={{1,.55,.1},{.45,.75,1},{.5,.9,.4},{1,.85,.2}} R._g={} for i=1,16 do local g=R:AddChild(Im(\"images/hud.xml\",\"clock_wedge.tex\")) g:SetScale(.4) g:SetHRegPoint(ANCHOR_LEFT) g:SetVRegPoint(ANCHOR_BOTTOM) g:SetRotation((i-1)*22.5) g:SetClickable(false) R._g[i]=g end --M",
-        "placer": false
-      },
-      {
-        "id": "part-my26m9n8-ojiip",
-        "label": "Season clock rim, hand, name and timer",
-        "mode": "local",
-        "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") local Tx=require(\"widgets/text\") local m=R:AddChild(Im(\"images/hud.xml\",\"clock_rim.tex\")) m:SetScale(.5) m:SetClickable(false) R._h=R:AddChild(Im(\"images/hud.xml\",\"clock_hand.tex\")) R._h:SetScale(.5) R._h:SetClickable(false) R._t=R:AddChild(Tx(BODYTEXTFONT,24,\"\")) R._t:SetPosition(5,0) R.inst:DoPeriodicTask(1,function() pcall(ThePlayer._lsu) end) pcall(ThePlayer._lsu) --M",
-        "placer": false
-      },
-      {
-        "id": "part-my26m9n8-wpl0u",
-        "label": "Move clock and character badges, keep Beefalo badges in place",
-        "mode": "local",
-        "text": "local P=ThePlayer local c=P.HUD.controls local st=c.status local h=P._lbh if not (h and h.parent) then h=st.parent:AddChild(require(\"widgets/widget\")(\"lbh\")) h:SetPosition(st:GetPosition()) h:SetScale(st:GetLooseScale()) P._lbh=h end local function keep() for _,k in ipairs({\"_mb\",\"_md\",\"_mk\"}) do local b=P[k] if b and b.parent==st then local w=b:GetWorldPosition() h:AddChild(b) local o,s=h:GetWorldPosition(),h:GetWorldScale() b:SetPosition((w.x-o.x)/s.x,(w.y-o.y)/s.y) end end end keep() if h.task then h.task:Cancel() end h.task=h.inst:DoPeriodicTask(.25,keep) c.clock:SetScale(1.2) c.clock:SetPosition(-165,0) st:SetScale(1) st:SetPosition(-35,-105) --M",
-        "placer": false
-      },
-      {
-        "id": "part-my26m9n8-fa0ig",
-        "label": "Always-on movable compass button",
-        "mode": "local",
-        "text": "local P=ThePlayer local c=P.HUD.controls local H=require(\"widgets/hudcompass\") local IB=require(\"widgets/imagebutton\") if P._lcp then P._lcp:Kill() end local s=\"square.tex\" local b=c.sidepanel:AddChild(IB(\"images/global.xml\",s,s,s)) b.scale_on_focus=false b.move_on_click=false b:ForceImageSize(110,110) b:SetImageNormalColour(1,1,1,.01) b:SetImageFocusColour(1,1,1,.01) b:SetImageDisabledColour(1,1,1,.01) b.image:SetTint(1,1,1,.01) local q=c.clock:GetPosition() b:SetPosition(q.x-130,q.y) local R=b:AddChild(H(P,false)) b.cp=R R:SetPosition(0,0) R:SetScale(1) R.CloseCompass=function() end R:SetMaster() R:OpenCompass() R:SetClickable(false) local function z(n) n.GetSize=function() return 0,0 end n.GetRegionSize=n.GetSize for k in pairs(n.children or {}) do z(k) end end z(R) P._lcp=b --M",
-        "placer": false
-      }
-    ]
-  },
+  "id": "clip-my26m9n8-ddzeh",
+  "number": "41",
+  "label": "SEASON CLOCK, BADGE LAYOUT AND COMPASS - BEYOND",
+  "parts": [
+    {
+      "id": "part-my26m9n8-919ff",
+      "label": "Season clock update function",
+      "mode": "local",
+      "text": "ThePlayer._lsu=function() local R=ThePlayer._lsk local s=TheWorld.state local O={\"autumn\",\"winter\",\"spring\",\"summer\"} local q=1 for i,v in ipairs(O) do if v==s.season then q=i end end local e,r=s.elapseddaysinseason or 0,s.remainingdaysinseason or 0 local n=e+r local p=n>0 and (e+(s.time or 0))/n or 0 R._h:SetRotation(((q-1)+p)*90) for i,g in ipairs(R._g) do local k=math.ceil(i/4) local c=R._c[k] local d=i%2==0 and .75 or 1 g:SetTint(c[1]*d,c[2]*d,c[3]*d,k==q and 1 or .4) end local nm=(s.season or \"\"):gsub(\"^%l\",string.upper) R._t:SetString(nm) end --M",
+      "placer": false
+    },
+    {
+      "id": "part-my26m9n8-mnv5d",
+      "label": "Season clock face",
+      "mode": "local",
+      "text": "local P=ThePlayer local c=P.HUD.controls local Wd=require(\"widgets/widget\") local Im=require(\"widgets/image\") if P._lsk then P._lsk:Kill() end local R=c.sidepanel:AddChild(Wd(\"lsk\")) R:SetPosition(-35,0) R:SetScale(1.2) R:SetClickable(false) local f=R:AddChild(Im(\"images/hud.xml\",\"clock_NIGHT.tex\")) f:SetScale(.5) f:SetClickable(false) P._lsk=R --M",
+      "placer": false
+    },
+    {
+      "id": "part-my26m9n8-8nsw9",
+      "label": "Season clock wedges",
+      "mode": "local",
+      "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") R._c={{1,.55,.1},{.45,.75,1},{.5,.9,.4},{1,.85,.2}} R._g={} for i=1,16 do local g=R:AddChild(Im(\"images/hud.xml\",\"clock_wedge.tex\")) g:SetScale(.4) g:SetHRegPoint(ANCHOR_LEFT) g:SetVRegPoint(ANCHOR_BOTTOM) g:SetRotation((i-1)*22.5) g:SetClickable(false) R._g[i]=g end --M",
+      "placer": false
+    },
+    {
+      "id": "part-my26m9n8-ojiip",
+      "label": "Season clock rim, hand, name and timer",
+      "mode": "local",
+      "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") local Tx=require(\"widgets/text\") local m=R:AddChild(Im(\"images/hud.xml\",\"clock_rim.tex\")) m:SetScale(.5) m:SetClickable(false) R._h=R:AddChild(Im(\"images/hud.xml\",\"clock_hand.tex\")) R._h:SetScale(.5) R._h:SetClickable(false) R._t=R:AddChild(Tx(BODYTEXTFONT,24,\"\")) R._t:SetPosition(5,0) R.inst:DoPeriodicTask(1,function() pcall(ThePlayer._lsu) end) pcall(ThePlayer._lsu) --M",
+      "placer": false
+    },
+    {
+      "id": "part-my26m9n8-wpl0u",
+      "label": "Move clock and character badges, keep Beefalo badges in place",
+      "mode": "local",
+      "text": "local P=ThePlayer local c=P.HUD.controls local st=c.status local h=P._lbh if not (h and h.parent) then h=st.parent:AddChild(require(\"widgets/widget\")(\"lbh\")) h:SetPosition(st:GetPosition()) h:SetScale(st:GetLooseScale()) P._lbh=h end local function keep() for _,k in ipairs({\"_mb\",\"_md\",\"_mk\"}) do local b=P[k] if b and b.parent==st then local w=b:GetWorldPosition() h:AddChild(b) local o,s=h:GetWorldPosition(),h:GetWorldScale() b:SetPosition((w.x-o.x)/s.x,(w.y-o.y)/s.y) end end end keep() if h.task then h.task:Cancel() end h.task=h.inst:DoPeriodicTask(.25,keep) c.clock:SetScale(1.2) c.clock:SetPosition(-165,0) st:SetScale(1) st:SetPosition(-35,-105) --M",
+      "placer": false
+    }
+  ]
+},
   {
     "id": "clip-my56bf9x-imthp",
     "number": "42",
