@@ -248,6 +248,7 @@ local function suffixLen(a, b, skip)
 end
 
 ---------------------------------------------------------------- data layer
+local function isApplier(l) return l:find("MW_BP_APPLY_V", 1, true) ~= nil end
 local D = { clips = {}, P = {}, byN = {}, fz = {}, macro = {}, off = {}, mo = {}, oo = {}, pm = {}, po = {}, orig = "", bak = false }
 
 -- a part is managed (saved in mw_macro) when it ends with --M and is not a --RUN one-shot
@@ -342,13 +343,19 @@ local function ownerMap(lines)
             pick = pick or lst[1]
         end
         if pick then
-            res[i] = { pi = pick, kind = "hit", all = lst }
+            -- same code but different character tags is an edit too, so Update can fix it
+            local tag, same = l:match("^.@([^|]*)|"), false
+            for _, x in ipairs(lst) do
+                if D.P[x].line:match("^.@([^|]*)|") == tag then same = true end
+            end
+            res[i] = { pi = pick, kind = same and "hit" or "changed", all = lst }
             used[pick] = true
         else
             rest[#rest + 1] = { i, n }
         end
     end
     for _, u in ipairs(rest) do
+        if not (D.white and D.white[lines[u[1]]]) then
         local pi = D.fz[u[2]]
         if pi == nil or used[pi] then
             pi = fuzzy(u[2], used) or false
@@ -357,6 +364,7 @@ local function ownerMap(lines)
         if pi then
             res[u[1]] = { pi = pi, kind = "changed" }
             used[pi] = true
+        end
         end
     end
     return res
@@ -387,13 +395,29 @@ local function slotState(sl)
     return on, off, ch
 end
 
+-- true when another clip publishes exactly the same line
+local function shared(pi)
+    local p = D.P[pi]
+    for _, x in ipairs(D.byN[p.n] or {}) do
+        if D.P[x].c ~= p.c then return true end
+    end
+    return false
+end
+
 -- optional parts never count; an alternative in place of its base counts as that slot
 local function status(c)
-    local n, on, off, ch = 0, 0, 0, 0
+    local n, on, off, ch, ownN, own = 0, 0, 0, 0, 0, 0
     for _, sl in ipairs(c.slots) do
         if not sl.opt then
             n = n + 1
             local a, b, k = slotState(sl)
+            for _, pi in ipairs(sl.pis) do
+                if not shared(pi) then
+                    ownN = ownN + 1
+                    if a or b then own = own + 1 end
+                    break
+                end
+            end
             if a then
                 on = on + 1
                 if k then ch = ch + 1 end
@@ -403,6 +427,8 @@ local function status(c)
         end
     end
     if n == 0 then return "tool" end
+    -- only shared lines present: they belong to the other clip
+    if ownN > 0 and own == 0 then return "none", 0, 0, n end
     if on == n then return "on", ch, on, n end
     if off == n then return "off", 0, off, n end
     if on + off == 0 then return "none", 0, 0, n end
@@ -416,6 +442,9 @@ local function save()
     end
     TheSim:SetPersistentString("mw_macro", table.concat(D.macro, NL), false)
     TheSim:SetPersistentString("mw_macro_off", table.concat(D.off, NL), false)
+    local w = {}
+    for l in pairs(D.white or {}) do w[#w + 1] = l end
+    TheSim:SetPersistentString("mw_macro_white", table.concat(w, NL), false)
 end
 
 -- keeps clip order: goes after the last saved line that belongs to the same or an earlier clip
@@ -468,7 +497,8 @@ local function disablePis(c, pis)
     local function keep(o)
         for _, x in ipairs(o.all or { o.pi }) do
             local oc = D.P[x].c
-            if oc ~= c.i and status(D.clips[oc]) == "on" then return true end
+            local st = oc ~= c.i and status(D.clips[oc])
+            if st == "on" or st == "partial" then return true end
         end
     end
     local moved
@@ -493,7 +523,8 @@ local function deletePis(c, pis)
     local function keep(o)
         for _, x in ipairs(o.all or { o.pi }) do
             local oc = D.P[x].c
-            if oc ~= c.i and status(D.clips[oc]) == "on" then return true end
+            local st = oc ~= c.i and status(D.clips[oc])
+            if st == "on" or st == "partial" then return true end
         end
     end
     local m1, m2
@@ -571,6 +602,108 @@ local function useMember(c, sl, pi)
     end
     save()
     return true
+end
+
+---------------------------------------------------------------- update
+-- MISS lines an update removes. The apply line always stays. While the button placer has
+-- moved parts, lines with SetPosition stay too, so moved buttons are not lost.
+local function missSet()
+    local moved = false
+    for _, c in ipairs(D.clips) do
+        if status(c) == "partial" then
+            local _, allp = missingInfo(c)
+            if allp then moved = true end
+        end
+    end
+    local set, n = {}, 0
+    for i, l in ipairs(D.macro) do
+        if not D.mo[i] and not isApplier(l) and not (D.white and D.white[l]) and not (moved and l:find("SetPosition", 1, true)) then
+            set[i], n = true, n + 1
+        end
+    end
+    return set, n
+end
+
+local function changedCount(c)
+    local n = 0
+    for _, own in ipairs({ D.mo, D.oo }) do
+        for _, o in pairs(own) do
+            if o.kind == "changed" and D.P[o.pi].c == c.i then n = n + 1 end
+        end
+    end
+    return n
+end
+
+local function needsUpdate(c)
+    if changedCount(c) > 0 then return true end
+    -- a part rewritten too much to be recognised: missing part plus unmatched lines
+    if status(c) == "partial" then
+        local miss, allp = missingInfo(c)
+        local _, m = missSet()
+        return miss > 0 and not allp and m > 0
+    end
+    return false
+end
+
+-- keeps part order inside the clip (D.P is ordered by clip, then part)
+local function insertOrdered(line, pi)
+    local after, before
+    for i = 1, #D.macro do
+        local o = D.mo[i]
+        if o then
+            if o.pi < pi then after = i elseif not before then before = i end
+        end
+    end
+    table.insert(D.macro, after and after + 1 or before or 1, line)
+    reindex()
+end
+
+local function updateClip(c)
+    local wasOn = false
+    for _, pi in ipairs(c.pis) do
+        if D.pm[pi] then wasOn = true end
+    end
+    local drop = missSet()
+    local function rebuild(list, own, misses)
+        local present, out, n = {}, {}, 0
+        for i, l in ipairs(list) do
+            local o = own[i]
+            if o and o.kind == "hit" then present[o.pi] = true end
+        end
+        for i, l in ipairs(list) do
+            local o = own[i]
+            if o and o.kind == "changed" and D.P[o.pi].c == c.i then
+                -- swap the old text for the published one, in the same place
+                if not present[o.pi] then
+                    out[#out + 1] = D.P[o.pi].line
+                    present[o.pi] = true
+                end
+                n = n + 1
+            elseif misses and misses[i] then
+                n = n + 1
+            else
+                out[#out + 1] = l
+            end
+        end
+        return out, n
+    end
+    local m, a = rebuild(D.macro, D.mo, drop)
+    local o, b = rebuild(D.off, D.oo)
+    D.macro, D.off = m, o
+    reindex()
+    local added = 0
+    for _, sl in ipairs(c.slots) do
+        if not sl.opt then
+            local on, off = slotState(sl)
+            if not on and not off then
+                local pi = sl.pis[1]
+                if wasOn then insertOrdered(D.P[pi].line, pi) else D.off[#D.off + 1] = D.P[pi].line reindex() end
+                added = added + 1
+            end
+        end
+    end
+    save()
+    return a + b, added
 end
 
 local function execPart(p, n)
@@ -713,7 +846,7 @@ local CS = Class(Screen, function(self)
     mkBox(r, PX, PY + PH/2 - 36, PW - 8, 64, .22, .16, .10, 1) -- top bar
 
     -- Title inside the top bar (left). Filters + actions share the same bar.
-    mkText(r, -400, 232, 24, "DST Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
+    mkText(r, -400, 232, 24, "starvedSteve's Macro Manager", 380, true, UICOLOURS.GOLD_SELECTED, HEADERFONT)
 mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFONT)
 
     -- Individual filter chips
@@ -771,6 +904,8 @@ mkText(r, -400, 208, 14, JSON_URL, 380, true, UICOLOURS.GOLD_UNIMPORTANT, CHATFO
         self.localFirst = m ~= nil and m:sub(1, 1) == "1"
         self:ShowMode()
     end)
+    self.missBtn, self.missText = mkBtn(r, 553, -268, 110, 46, "Del miss", function() self:DelMisses() end, { .45, .22, .20, 1 })
+    pc(function() self.missBtn:Hide() end)
     self.pgt = mkText(r, 0, -268, 22, "", 300, nil, { .9, .92, .96, 1 })
     self.msg = mkText(r, 0, -318, 21, "Drag the list or scrollbar, use the wheel, or Up/Down.", 1180, nil, { 1, .88, .55, 1 })
 
@@ -1010,6 +1145,16 @@ function CS:Refresh()
         end
     end
 
+    local _, misses = missSet()
+    pc(function()
+        if not self.adv and misses > 0 then
+            self.missText:SetString(self.marmed and "Sure?" or ("Del miss " .. misses))
+            self.missBtn:Show()
+        else
+            self.missBtn:Hide()
+        end
+    end)
+
     local last = math.min(#L, self.top + PER - 1)
     self.pgt:SetString((#L == 0 and "0" or (self.top .. "-" .. last)) .. " of " .. #L)
     if self.filtBtns then
@@ -1041,7 +1186,8 @@ end
 -- Scrollbar at x=600; Del at 510 leaves a clear gap.
 local function rowButtons(self, y, mainLabel, mainFn, runFn, delFn)
     local rw = self.rw
-    local b1 = mkBtn(self.root, 310, y, 140, 48, mainLabel or "-", mainFn)
+    local b1, t1
+    b1, t1 = mkBtn(self.root, 310, y, 140, 48, mainLabel or "-", function() mainFn(t1) end)
     if not mainLabel then
         pc(function() b1:Disable() end)
         if b1.image then b1.image:SetTint(.55, .55, .55, 1) end
@@ -1090,15 +1236,19 @@ function CS:Row(i, e)
         end
         main = (a > 0 and not anyoff and not allp) and "Add missing" or nil
     end
+    local mainFn = function() self:Do(c) end
+    if needsUpdate(c) then
+        main = "Update"
+        mainFn = function(t) self:Update(c, t) end
+    end
     local canDel = s == "on" or s == "off" or s == "partial"
-    rowButtons(self, y, main, function() self:Do(c) end, function(t) self:Run(c, t) end,
+    rowButtons(self, y, main, mainFn, function(t) self:Run(c, t) end,
         canDel and function(t) self:Del(c, nil, t) end or nil)
 end
 
 -- sub-row for an Alternative / Remove / Optional part
 
 ---------------------------------------------------------------- advanced (macro lines, like mw-compare.html)
-local function isApplier(l) return l:find("MW_BP_APPLY_V", 1, true) ~= nil end
 
 local function lineName(l)
     local t = (l:sub(2):gsub("^@[^|]+|", ""))
@@ -1135,7 +1285,7 @@ end
 
 local function cut(s, n) s = tostring(s) return #s > n and (s:sub(1, n - 1) .. "...") or s end
 
-local ADVCOL = { hit = COL.on, changed = COL.partial, miss = { 1, .5, .5, 1 }, idx = COL.tool }
+local ADVCOL = { hit = COL.on, changed = COL.partial, miss = { 1, .5, .5, 1 }, white = { .82, .66, 1, 1 }, idx = COL.tool }
 
 function CS:AdvList()
     local f = ADVF[self.fi]
@@ -1153,9 +1303,9 @@ function CS:AdvList()
     end
     for i, l in ipairs(D.macro) do
         local o = D.mo[i]
-        local st = o and o.kind or "miss"
+        local st = o and o.kind or (isApplier(l) and "hit" or (D.white[l] and "white" or "miss"))
         local dup = seen[norm(l, true)] > 1
-        if f == "all" or f == st or (f == "dup" and dup) then
+        if f == "all" or f == st or (f == "miss" and st == "white") or (f == "dup" and dup) then
             out[#out + 1] = { t = "m", i = i, l = l, o = o, st = st, dup = dup }
         end
     end
@@ -1163,21 +1313,21 @@ function CS:AdvList()
 end
 
 function CS:AdvSummary()
-    local h, c, m, d, seen = 0, 0, 0, 0, {}
+    local h, c, m, d, wn, seen = 0, 0, 0, 0, 0, {}
     for _, l in ipairs(D.macro) do
         local n = norm(l, true)
         seen[n] = (seen[n] or 0) + 1
     end
     for i, l in ipairs(D.macro) do
         local o = D.mo[i]
-        if not o then m = m + 1 elseif o.kind == "changed" then c = c + 1 else h = h + 1 end
+        if not o and D.white[l] then wn = wn + 1 elseif not o and not isApplier(l) then m = m + 1 elseif not o then h = h + 1 elseif o.kind == "changed" then c = c + 1 else h = h + 1 end
         if seen[norm(l, true)] > 1 then d = d + 1 end
     end
     local x = 0
     for pi in ipairs(D.P) do
         if not D.pm[pi] then x = x + 1 end
     end
-    return #D.macro .. " lines: hit " .. h .. ", changed " .. c .. ", miss " .. m .. ", dup " .. d .. ", only in index " .. x
+    return #D.macro .. " lines: hit " .. h .. ", changed " .. c .. ", miss " .. m .. ", W(" .. wn .. "), dup " .. d .. ", only in index " .. x
 end
 
 function CS:Snap()
@@ -1312,16 +1462,6 @@ function CS:AdvAdd(pi)
     self:Refresh()
 end
 
--- shows the command a chunk at a time in the message line; tap Show again for the next chunk
-function CS:AdvShow(key, head, text)
-    local CH = 95
-    local v = self.view
-    if v and v.key == key then v.pos = v.pos + CH else v = { key = key, pos = 1 } self.view = v end
-    if v.pos > #text then v.pos = 1 end
-    local n = math.ceil(#text / CH)
-    self:Msg(head .. " (" .. math.floor((v.pos - 1) / CH) + 1 .. "/" .. n .. "): " .. text:sub(v.pos, v.pos + CH - 1))
-end
-
 function CS:AdvRow(i, e)
     local y = Y0 - (i - 1) * ROWH
     local r, rw = self.root, self.rw
@@ -1338,10 +1478,9 @@ function CS:AdvRow(i, e)
         if alt then info = info .. " (" .. alt .. ")" end
         rw[#rw + 1] = mkText(r, -212, y + 10, 21, "+ " .. cut(partName(e.pi), 62), 755, true, ADVCOL.idx, CHATFONT)
         rw[#rw + 1] = mkText(r, -212, y - 15, 15, info .. "  -  " .. #p.line .. " chars", 755, true, { .72, .75, .8, 1 }, CHATFONT)
-        local b1 = mkBtn(r, 258, y, 126, 48, off and "Enable" or "Add", function() self:AdvAdd(e.pi) end)
+        local b1 = mkBtn(r, 468, y, 126, 48, off and "Enable" or "Add", function() self:AdvAdd(e.pi) end)
         rw[#rw + 1] = b1
         if alt == "alternative" then dis(b1) end
-        rw[#rw + 1] = mkBtn(r, 412, y, 84, 48, "Show", function() self:AdvShow("i" .. e.pi, "index " .. partName(e.pi), p.line) end, { .20, .34, .42, 1 })
         return
     end
     local l, o, st = e.l, e.o, e.st
@@ -1349,7 +1488,13 @@ function CS:AdvRow(i, e)
     if o then
         local names = {}
         for _, x in ipairs(o.all or { o.pi }) do names[#names + 1] = partName(x) end
-        name = (st == "changed" and "edited: " or "") .. cut(table.concat(names, "  +  "), 58)
+        local label = names[1]
+        if #names > 1 then
+            local nums = {}
+            for _, x in ipairs(o.all) do nums[#nums + 1] = D.clips[D.P[x].c].num end
+            label = "[shared " .. table.concat(nums, " + ") .. "] " .. label
+        end
+        name = (st == "changed" and "edited: " or "") .. cut(label, 58)
     elseif isApplier(l) then
         name = "button placer apply line (keep it last)"
     else
@@ -1365,14 +1510,16 @@ function CS:AdvRow(i, e)
     rw[#rw + 1] = mkText(r, -212, y - 15, 15, info, 755, true, { .72, .75, .8, 1 }, CHATFONT)
 
     local can = ADVF[self.fi] == "all"
-    rw[#rw + 1] = mkBtn(r, 195, y, 52, 48, l:sub(1, 1) == "R" and "R" or "L", function() self:FlipMode(e.i) end, { .30, .30, .40, 1 })
-    local bu = mkBtn(r, 258, y, 62, 48, "Up", function() self:MoveLine(e.i, e.i - 1) end)
-    local bd = mkBtn(r, 322, y, 62, 48, "Dn", function() self:MoveLine(e.i, e.i + 1) end)
+    if st == "miss" or st == "white" then
+        rw[#rw + 1] = mkBtn(r, 215, y, 70, 48, st == "white" and "Unkeep" or "Keep", function() self:ToggleWhite(e.i) end, { .42, .30, .55, 1 })
+    end
+    rw[#rw + 1] = mkBtn(r, 283, y, 52, 48, l:sub(1, 1) == "R" and "R" or "L", function() self:FlipMode(e.i) end, { .30, .30, .40, 1 })
+    local bu = mkBtn(r, 346, y, 62, 48, "Up", function() self:MoveLine(e.i, e.i - 1) end)
+    local bd = mkBtn(r, 410, y, 62, 48, "Dn", function() self:MoveLine(e.i, e.i + 1) end)
     rw[#rw + 1] = bu
     rw[#rw + 1] = bd
     if not can or e.i == 1 then dis(bu) end
     if not can or e.i == #D.macro then dis(bd) end
-    rw[#rw + 1] = mkBtn(r, 412, y, 84, 48, "Show", function() self:AdvShow("m" .. e.i .. ":" .. #l, "#" .. e.i, rest) end, { .20, .34, .42, 1 })
     local b5, t5
     b5, t5 = mkBtn(r, 510, y, 70, 48, "Del", function() self:AdvDel(e.i, t5) end, { .45, .22, .20, 1 })
     rw[#rw + 1] = b5
@@ -1419,6 +1566,73 @@ function CS:Do(c)
     elseif s == "off" then
         self:Msg("Enabled " .. enablePis(c, c.pis) .. " line(s). Tap Run to apply now.")
     end
+    self:Refresh()
+end
+
+function CS:Update(c, t)
+    if self.uarmed ~= c then
+        self.uarmed = c
+        if t then pc(function() t:SetString("Sure?") end) end
+        local _, m = missSet()
+        self:Msg("Update " .. c.num .. ": replaces " .. changedCount(c) .. " old line(s) and deletes " .. m .. " MISS line(s). Tap again.")
+        self.inst:DoTaskInTime(3, function()
+            if self.uarmed == c then
+                self.uarmed = nil
+                if t then pc(function() t:SetString("Update") end) end
+            end
+        end)
+        return
+    end
+    self.uarmed = nil
+    self:Snap()
+    local gone, added = updateClip(c)
+    self:Msg("Updated " .. c.num .. ": removed/replaced " .. gone .. ", added " .. added .. ". Undo is in Advanced. Restart or Run to apply.")
+    self:Refresh()
+end
+
+local function whiteCount()
+    local n = 0
+    for _, l in ipairs(D.macro) do
+        if D.white[l] then n = n + 1 end
+    end
+    return n
+end
+
+function CS:ToggleWhite(i)
+    local l = D.macro[i]
+    if not l then return end
+    D.white[l] = not D.white[l] and true or nil
+    reindex()
+    save()
+    self:Msg((D.white[l] and "Kept: Del miss and Update will leave this line. " or "No longer kept. ") .. "W(" .. whiteCount() .. ")")
+    self:Refresh()
+end
+
+function CS:DelMisses()
+    local set, n = missSet()
+    if n == 0 then return end
+    if not self.marmed then
+        self.marmed = true
+        self:Msg("Delete " .. n .. " MISS line(s)? W(" .. whiteCount() .. ") kept. Check Advanced > Miss first, then tap again.")
+        self.inst:DoTaskInTime(3, function()
+            if self.marmed then
+                self.marmed = nil
+                self:Refresh()
+            end
+        end)
+        self:Refresh()
+        return
+    end
+    self.marmed = nil
+    self:Snap()
+    local out = {}
+    for i, l in ipairs(D.macro) do
+        if not set[i] then out[#out + 1] = l end
+    end
+    D.macro = out
+    reindex()
+    save()
+    self:Msg("Deleted " .. n .. " MISS line(s). Undo is in Advanced.")
     self:Refresh()
 end
 
@@ -1523,9 +1737,12 @@ local function open()
                     say("test commands json: " .. tostring(j))
                     return
                 end
+                TheSim:GetPersistentString("mw_macro_white", function(ok4, wl)
                 build(j)
                 D.orig = ok1 and m or ""
                 D.macro, D.off, D.bak = split(ok1 and m), split(ok2 and o), false
+                D.white = {}
+                for _, l in ipairs(split(ok4 and wl)) do D.white[l] = true end
                 reindex()
                 local ok3, e = pcall(function() TheFrontEnd:PushScreen(CS()) end)
                 if not ok3 then
@@ -1533,6 +1750,7 @@ local function open()
                     rawset(_G, "MW_CSS_INSTANCE", nil)
                     say("test commands screen: " .. tostring(e))
                 end
+                end)
             end)
         end)
     end)
