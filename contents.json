@@ -1431,7 +1431,7 @@
       "id": "part-my26m9n8-919ff",
       "label": "Season clock update function",
       "mode": "local",
-      "text": "ThePlayer._lsu=function() local R=ThePlayer._lsk local s=TheWorld.state local O={\"autumn\",\"winter\",\"spring\",\"summer\"} local q=1 for i,v in ipairs(O) do if v==s.season then q=i end end local e,r=s.elapseddaysinseason or 0,s.remainingdaysinseason or 0 local n=e+r local p=n>0 and (e+(s.time or 0))/n or 0 R._h:SetRotation(((q-1)+p)*90) for i,g in ipairs(R._g) do local k=math.ceil(i/4) local c=R._c[k] local d=i%2==0 and .75 or 1 g:SetTint(c[1]*d,c[2]*d,c[3]*d,k==q and 1 or .4) end local nm=(s.season or \"\"):gsub(\"^%l\",string.upper) R._t:SetString(nm) end --M",
+      "text": "ThePlayer._lsu=function() local R=ThePlayer._lsk local s=TheWorld.state local O={\"autumn\",\"winter\",\"spring\",\"summer\"} local q=1 for i,v in ipairs(O) do if v==s.season then q=i end end local e,r=s.elapseddaysinseason or 0,s.remainingdaysinseason or 0 local n=e+r local p=n>0 and (e+(s.time or 0))/n or 0 R._h:SetRotation(((q-1)+p)*90) for i,g in ipairs(R._g) do local k=math.ceil(i/4) local c=R._c[k] local d=i%2==0 and .82 or 1 g:SetTint(c[1]*d,c[2]*d,c[3]*d,k==q and 1 or .82) end local nm=(s.season or \"\"):gsub(\"^%l\",string.upper) R._t:SetString(nm) end --M",
       "placer": false
     },
     {
@@ -1445,7 +1445,7 @@
       "id": "part-my26m9n8-8nsw9",
       "label": "Season clock wedges",
       "mode": "local",
-      "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") R._c={{1,.55,.1},{.45,.75,1},{.5,.9,.4},{1,.85,.2}} R._g={} for i=1,16 do local g=R:AddChild(Im(\"images/hud.xml\",\"clock_wedge.tex\")) g:SetScale(.4) g:SetHRegPoint(ANCHOR_LEFT) g:SetVRegPoint(ANCHOR_BOTTOM) g:SetRotation((i-1)*22.5) g:SetClickable(false) R._g[i]=g end --M",
+      "text": "local R=ThePlayer._lsk local Im=require(\"widgets/image\") R._c={{.88,.36,.16},{.20,.48,.85},{.32,.72,.25},{.92,.74,.12}} R._g={} for i=1,16 do local g=R:AddChild(Im(\"images/hud.xml\",\"clock_wedge.tex\")) g:SetScale(.4) g:SetHRegPoint(ANCHOR_LEFT) g:SetVRegPoint(ANCHOR_BOTTOM) g:SetRotation((i-1)*22.5) g:SetClickable(false) R._g[i]=g end --M",
       "placer": false
     },
     {
